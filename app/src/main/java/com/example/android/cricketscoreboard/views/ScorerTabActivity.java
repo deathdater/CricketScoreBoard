@@ -10,17 +10,22 @@ import android.view.Menu;
 import android.view.MenuItem;
 import android.view.View;
 import android.view.ViewGroup;
+import android.widget.AdapterView;
+import android.widget.ArrayAdapter;
 import android.widget.Button;
 import android.widget.LinearLayout;
 import android.widget.ProgressBar;
 import android.widget.RadioButton;
 import android.widget.RadioGroup;
 import android.widget.ScrollView;
+import android.widget.Spinner;
 import android.widget.TextView;
 
 import androidx.annotation.NonNull;
+import androidx.appcompat.app.AlertDialog;
 import androidx.appcompat.app.AppCompatActivity;
 import androidx.appcompat.widget.Toolbar;
+import androidx.core.content.ContextCompat;
 import androidx.fragment.app.Fragment;
 import androidx.fragment.app.FragmentActivity;
 import androidx.viewpager2.adapter.FragmentStateAdapter;
@@ -44,39 +49,54 @@ import com.google.android.material.snackbar.Snackbar;
 import com.google.android.material.tabs.TabLayout;
 import com.google.android.material.tabs.TabLayoutMediator;
 
+import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.List;
+import java.util.Locale;
 import java.util.UUID;
 
 /**
  * 4-Tab Live Match Center hosting:
  * <ul>
- *   <li>Tab 1: Landscape Quick Scorer Pad</li>
+ *   <li>Tab 1: Responsive Quick Scorer Pad (with real club bowlers, dismissal picker, and Innings 2 transition)</li>
  *   <li>Tab 2: Live Batting, Bowling &amp; Fall-of-Wickets Scorecard</li>
  *   <li>Tab 3: Over-by-Over Manhattan &amp; Worm Analytics + Model Projections</li>
- *   <li>Tab 4: Match Summary, Rules Snapshot, Result Confirmation &amp; One-Tap Share</li>
+ *   <li>Tab 4: Match Summary, Rules Snapshot, Offline AI Commentary, Result Confirmation &amp; One-Tap Share</li>
  * </ul>
+ *
+ * <p>All 4 tabs stay synchronized in real time via {@link #refreshAllTabs()} after every delivery,
+ * undo, innings transition, or result confirmation.
  */
 public class ScorerTabActivity extends AppCompatActivity {
 
     private SectionsPagerAdapter mSectionsPagerAdapter;
     private ViewPager2 mViewPager;
+    private Toolbar toolbar;
     private DatabaseHandler dbHandler;
     private String activeMatchUuid;
+    private int activeBowlerId = 101;
+    private String activeBowlerName = "Bowler 1";
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
         setContentView(R.layout.activity_scorer_tab);
 
-        Toolbar toolbar = findViewById(R.id.toolbar);
+        toolbar = findViewById(R.id.toolbar);
         setSupportActionBar(toolbar);
+        if (getSupportActionBar() != null) {
+            getSupportActionBar().setDisplayHomeAsUpEnabled(true);
+            getSupportActionBar().setTitle("Match Center");
+        }
 
         dbHandler = new DatabaseHandler(this);
         ensureActiveMatchUuid();
+        updateToolbarSubtitle();
 
         mSectionsPagerAdapter = new SectionsPagerAdapter(this);
         mViewPager = findViewById(R.id.container);
         mViewPager.setAdapter(mSectionsPagerAdapter);
+        mViewPager.setOffscreenPageLimit(3);
 
         TabLayout tabLayout = findViewById(R.id.tabs);
         new TabLayoutMediator(tabLayout, mViewPager,
@@ -96,9 +116,18 @@ public class ScorerTabActivity extends AppCompatActivity {
         });
     }
 
+    @Override
+    protected void onResume() {
+        super.onResume();
+        refreshAllTabs();
+    }
+
     private void ensureActiveMatchUuid() {
         if (getIntent() != null) {
-            activeMatchUuid = getIntent().getStringExtra(ScorerPadActivity.EXTRA_MATCH_UUID);
+            String fromIntent = getIntent().getStringExtra(ScorerPadActivity.EXTRA_MATCH_UUID);
+            if (fromIntent != null && !fromIntent.isEmpty()) {
+                activeMatchUuid = fromIntent;
+            }
         }
         if (activeMatchUuid == null || activeMatchUuid.isEmpty()) {
             MatchState latest = dbHandler.getLatestActiveMatchState();
@@ -130,13 +159,60 @@ public class ScorerTabActivity extends AppCompatActivity {
         return loaded;
     }
 
+    public void startSecondInnings() {
+        MatchState state = getOrLoadMatchState();
+        if (state.currentInningsNumber >= 2) {
+            Snackbar.make(mViewPager, "Innings 2 is already in progress.", Snackbar.LENGTH_SHORT).show();
+            return;
+        }
+        InningsScorecard inn1 = state.getCurrentInnings();
+        inn1.inningsClosed = true;
+        inn1.closureReason = "INNINGS_BREAK";
+        state.currentInningsNumber = 2;
+        InningsScorecard inn2 = state.getOrCreateInnings(2);
+        dbHandler.saveMatchSessionHeader(state, 0);
+        refreshAllTabs();
+        Snackbar.make(mViewPager,
+                "Innings 2 started • " + inn2.battingTeamName + " need " + inn2.targetRuns + " to win",
+                Snackbar.LENGTH_LONG).show();
+    }
+
+    public void setActiveBowler(int id, String name) {
+        this.activeBowlerId = id;
+        this.activeBowlerName = name;
+    }
+
+    public int getActiveBowlerId() {
+        return activeBowlerId;
+    }
+
+    public String getActiveBowlerName() {
+        return activeBowlerName;
+    }
+
     public DatabaseHandler getDbHandler() {
         return dbHandler;
     }
 
+    public void updateToolbarSubtitle() {
+        if (getSupportActionBar() == null) {
+            return;
+        }
+        MatchState state = getOrLoadMatchState();
+        getSupportActionBar().setSubtitle(
+                state.teamAName + " vs " + state.teamBName + " • " + state.rulesProfile.profileName);
+    }
+
+    /**
+     * Live-refreshes every attached Match Center tab fragment in place so Scorer Pad,
+     * Scorecard, Match Charts, and Match Summary stay 100% synchronized.
+     */
     public void refreshAllTabs() {
-        if (mSectionsPagerAdapter != null) {
-            mSectionsPagerAdapter.notifyDataSetChanged();
+        updateToolbarSubtitle();
+        for (Fragment fragment : getSupportFragmentManager().getFragments()) {
+            if (fragment instanceof PlaceholderFragment && fragment.isAdded()) {
+                ((PlaceholderFragment) fragment).refreshFromMatchState();
+            }
         }
     }
 
@@ -156,9 +232,29 @@ public class ScorerTabActivity extends AppCompatActivity {
         return super.onOptionsItemSelected(item);
     }
 
+    @Override
+    public boolean onSupportNavigateUp() {
+        finish();
+        return true;
+    }
+
     public static class PlaceholderFragment extends Fragment {
 
         private static final String ARG_SECTION_NUMBER = "section_number";
+
+        // Tab 1 (Scorer Pad) bound views
+        private ProgressBar overProgress;
+        private TextView oversField;
+        private TextView fixtureTitleView;
+        private TextView statusPillView;
+        private TextView rateLineView;
+        private Button startInnings2Btn;
+
+        // Tabs 2–4 (Scorecard, Charts, Summary) bound views
+        private TextView headerFixtureView;
+        private TextView headerScoreView;
+        private TextView headerMetaView;
+        private TextView headerPillView;
         private TextView dynamicReportTextView;
 
         public PlaceholderFragment() {
@@ -187,8 +283,17 @@ public class ScorerTabActivity extends AppCompatActivity {
         @Override
         public void onResume() {
             super.onResume();
+            refreshFromMatchState();
+        }
+
+        public void refreshFromMatchState() {
+            if (!(getActivity() instanceof ScorerTabActivity)) {
+                return;
+            }
             int section = getArguments() != null ? getArguments().getInt(ARG_SECTION_NUMBER, 1) : 1;
-            if (section > 1 && dynamicReportTextView != null) {
+            if (section == 1) {
+                updateScorerPadHeader();
+            } else {
                 updateReportText(section);
             }
         }
@@ -198,11 +303,16 @@ public class ScorerTabActivity extends AppCompatActivity {
                 return;
             }
             ScorerTabActivity host = (ScorerTabActivity) getActivity();
-            MatchState state = host.getOrLoadMatchState();
-            InningsScorecard inn = state.getCurrentInnings();
 
-            ProgressBar overProgress = rootView.findViewById(R.id.status_CurrentOver);
-            TextView oversField = rootView.findViewById(R.id.oversBowled_field);
+            overProgress = rootView.findViewById(R.id.status_CurrentOver);
+            oversField = rootView.findViewById(R.id.oversBowled_field);
+            fixtureTitleView = rootView.findViewById(R.id.match_center_fixture_title);
+            statusPillView = rootView.findViewById(R.id.match_center_status_pill);
+            rateLineView = rootView.findViewById(R.id.match_center_rate_line);
+            startInnings2Btn = rootView.findViewById(R.id.btn_tab_start_innings_2);
+            Button openFullScorerBtn = rootView.findViewById(R.id.btn_tab_open_full_scorer);
+
+            Spinner bowlerSpinner = rootView.findViewById(R.id.bowlerName_spinner);
             RadioGroup runsGroup = rootView.findViewById(R.id.runsScored_radioGrp);
             Button nextBallBtn = rootView.findViewById(R.id.nxtBall_btn);
             Button wideBtn = rootView.findViewById(R.id.wideBowl_btn);
@@ -212,35 +322,60 @@ public class ScorerTabActivity extends AppCompatActivity {
             Button outBtn = rootView.findViewById(R.id.out_btn);
             Button retdBtn = rootView.findViewById(R.id.retd_btn);
 
-            if (overProgress != null) {
-                overProgress.setMax(state.rulesProfile.ballsPerOver);
-                overProgress.setProgress(inn.ballsInCurrentOver);
+            // Populate real club players as bowlers (never city_array)
+            List<String> bowlerChoices = new ArrayList<>();
+            try {
+                List<String> dbPlayers = host.getDbHandler().viewAllPlayers();
+                if (dbPlayers != null) {
+                    bowlerChoices.addAll(dbPlayers);
+                }
+            } catch (Exception ignored) {
             }
-            if (oversField != null) {
-                oversField.setText(inn.battingTeamName + " " + inn.getScoreSlashWickets()
-                        + " (" + inn.getOversNotation() + " Overs)");
+            if (bowlerChoices.isEmpty()) {
+                bowlerChoices.addAll(Arrays.asList("Bowler 1", "Bowler 2", "Bowler 3", "Bowler 4"));
+            }
+            if (bowlerSpinner != null) {
+                ArrayAdapter<String> bowlerAdapter = new ArrayAdapter<>(
+                        requireContext(), android.R.layout.simple_spinner_item, bowlerChoices);
+                bowlerAdapter.setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item);
+                bowlerSpinner.setAdapter(bowlerAdapter);
+                bowlerSpinner.setOnItemSelectedListener(new AdapterView.OnItemSelectedListener() {
+                    @Override
+                    public void onItemSelected(AdapterView<?> parent, View view, int pos, long id) {
+                        String chosen = bowlerChoices.get(pos);
+                        host.setActiveBowler(101 + pos, chosen);
+                        updateScorerPadHeader();
+                    }
+
+                    @Override
+                    public void onNothingSelected(AdapterView<?> parent) {
+                    }
+                });
+            }
+
+            if (startInnings2Btn != null) {
+                startInnings2Btn.setOnClickListener(v -> host.startSecondInnings());
+            }
+            if (openFullScorerBtn != null) {
+                openFullScorerBtn.setOnClickListener(v -> {
+                    Intent intent = new Intent(requireContext(), ScorerPadActivity.class);
+                    intent.putExtra(ScorerPadActivity.EXTRA_MATCH_UUID, host.getOrLoadMatchState().matchUuid);
+                    startActivity(intent);
+                });
             }
 
             View.OnClickListener recordHelper = v -> {
-                MatchState current = host.getOrLoadMatchState();
-                InningsScorecard curInn = current.getCurrentInnings();
-                int selectedRuns = 0;
-                if (runsGroup != null) {
-                    int checkedId = runsGroup.getCheckedRadioButtonId();
-                    RadioButton rb = rootView.findViewById(checkedId);
-                    if (rb != null && rb.getText() != null && rb.getText().length() > 0) {
-                        char c = rb.getText().charAt(0);
-                        if (c >= '0' && c <= '6') {
-                            selectedRuns = c - '0';
-                        }
-                    }
+                int selectedRuns = getSelectedRuns(rootView, runsGroup);
+                int vid = v.getId();
+                if (vid == R.id.out_btn) {
+                    showDismissalPickerDialog(rootView, selectedRuns);
+                    return;
                 }
                 ExtraType extraType = ExtraType.NONE;
                 int runsOffBat = selectedRuns;
                 int extraRuns = 0;
                 DismissalType dismissalType = DismissalType.NONE;
 
-                int vid = v.getId();
                 if (vid == R.id.wideBowl_btn) {
                     extraType = ExtraType.WIDE;
                     runsOffBat = 0;
@@ -255,82 +390,196 @@ public class ScorerTabActivity extends AppCompatActivity {
                     extraType = ExtraType.LEG_BYE;
                     runsOffBat = 0;
                     extraRuns = Math.max(1, selectedRuns);
-                } else if (vid == R.id.out_btn) {
-                    dismissalType = DismissalType.BOWLED;
                 } else if (vid == R.id.retd_btn) {
                     dismissalType = DismissalType.RETIRED_HURT;
                 }
-
-                DeliveryEvent ev = new DeliveryEvent.Builder()
-                        .setMatchUuid(current.matchUuid)
-                        .setInningsNumber(current.currentInningsNumber)
-                        .setSequenceNumber(current.appliedEvents.size() + 1)
-                        .setStriker(curInn.currentStrikerId, curInn.currentStrikerName)
-                        .setNonStriker(curInn.currentNonStrikerId, curInn.currentNonStrikerName)
-                        .setBowler(curInn.currentBowlerId, curInn.currentBowlerName)
-                        .setRunsOffBat(runsOffBat)
-                        .setExtraType(extraType)
-                        .setExtraRuns(extraRuns)
-                        .setDismissal(dismissalType, curInn.currentStrikerId, curInn.currentStrikerName, "", 0, "")
-                        .setWasFreeHit(curInn.freeHitArmed)
-                        .build();
-
-                try {
-                    MatchState updated = host.getDbHandler().recordMatchDelivery(current, ev);
-                    InningsScorecard upInn = updated.getCurrentInnings();
-                    if (overProgress != null) {
-                        overProgress.setMax(updated.rulesProfile.ballsPerOver);
-                        overProgress.setProgress(upInn.ballsInCurrentOver);
-                    }
-                    if (oversField != null) {
-                        oversField.setText(upInn.battingTeamName + " " + upInn.getScoreSlashWickets()
-                                + " (" + upInn.getOversNotation() + " Overs)");
-                    }
-                } catch (IllegalArgumentException ex) {
-                    Snackbar.make(rootView, ex.getMessage(), Snackbar.LENGTH_SHORT).show();
-                }
+                recordDelivery(rootView, runsOffBat, extraType, extraRuns, dismissalType);
             };
 
-            if (nextBallBtn != null) {
-                nextBallBtn.setOnClickListener(recordHelper);
+            if (nextBallBtn != null) nextBallBtn.setOnClickListener(recordHelper);
+            if (wideBtn != null) wideBtn.setOnClickListener(recordHelper);
+            if (noBallBtn != null) noBallBtn.setOnClickListener(recordHelper);
+            if (byesBtn != null) byesBtn.setOnClickListener(recordHelper);
+            if (legByesBtn != null) legByesBtn.setOnClickListener(recordHelper);
+            if (outBtn != null) outBtn.setOnClickListener(recordHelper);
+            if (retdBtn != null) retdBtn.setOnClickListener(recordHelper);
+
+            updateScorerPadHeader();
+        }
+
+        private int getSelectedRuns(View rootView, RadioGroup runsGroup) {
+            if (runsGroup == null) return 0;
+            int checkedId = runsGroup.getCheckedRadioButtonId();
+            RadioButton rb = rootView.findViewById(checkedId);
+            if (rb != null && rb.getText() != null && rb.getText().length() > 0) {
+                char c = rb.getText().charAt(0);
+                if (c >= '0' && c <= '6') {
+                    return c - '0';
+                }
             }
-            if (wideBtn != null) {
-                wideBtn.setOnClickListener(recordHelper);
+            return 0;
+        }
+
+        private void showDismissalPickerDialog(View rootView, int runsOffBat) {
+            final DismissalType[] types = new DismissalType[]{
+                    DismissalType.BOWLED,
+                    DismissalType.CAUGHT,
+                    DismissalType.LBW,
+                    DismissalType.RUN_OUT,
+                    DismissalType.STUMPED,
+                    DismissalType.HIT_WICKET
+            };
+            String[] labels = new String[]{"Bowled", "Caught", "LBW", "Run Out", "Stumped", "Hit Wicket"};
+            new AlertDialog.Builder(requireContext())
+                    .setTitle("Select Dismissal Type")
+                    .setItems(labels, (d, which) ->
+                            recordDelivery(rootView, which == 3 ? runsOffBat : 0, ExtraType.NONE, 0, types[which]))
+                    .setNegativeButton("Cancel", null)
+                    .show();
+        }
+
+        private void recordDelivery(View rootView, int runsOffBat, ExtraType extraType,
+                                    int extraRuns, DismissalType dismissalType) {
+            if (!(getActivity() instanceof ScorerTabActivity)) return;
+            ScorerTabActivity host = (ScorerTabActivity) getActivity();
+            MatchState current = host.getOrLoadMatchState();
+            InningsScorecard curInn = current.getCurrentInnings();
+
+            int bowlerId = host.getActiveBowlerId() > 0 ? host.getActiveBowlerId() : curInn.currentBowlerId;
+            String bowlerName = host.getActiveBowlerName() != null && !host.getActiveBowlerName().isEmpty()
+                    ? host.getActiveBowlerName() : curInn.currentBowlerName;
+
+            DeliveryEvent ev = new DeliveryEvent.Builder()
+                    .setMatchUuid(current.matchUuid)
+                    .setInningsNumber(current.currentInningsNumber)
+                    .setSequenceNumber(current.appliedEvents.size() + 1)
+                    .setStriker(curInn.currentStrikerId, curInn.currentStrikerName)
+                    .setNonStriker(curInn.currentNonStrikerId, curInn.currentNonStrikerName)
+                    .setBowler(bowlerId, bowlerName)
+                    .setRunsOffBat(runsOffBat)
+                    .setExtraType(extraType)
+                    .setExtraRuns(extraRuns)
+                    .setDismissal(dismissalType, curInn.currentStrikerId, curInn.currentStrikerName, "", 0, "")
+                    .setWasFreeHit(curInn.freeHitArmed)
+                    .build();
+
+            try {
+                host.getDbHandler().recordMatchDelivery(current, ev);
+                host.refreshAllTabs();
+            } catch (IllegalArgumentException ex) {
+                Snackbar.make(rootView, ex.getMessage(), Snackbar.LENGTH_LONG).show();
             }
-            if (noBallBtn != null) {
-                noBallBtn.setOnClickListener(recordHelper);
+        }
+
+        private void updateScorerPadHeader() {
+            if (!(getActivity() instanceof ScorerTabActivity) || oversField == null) return;
+            ScorerTabActivity host = (ScorerTabActivity) getActivity();
+            MatchState state = host.getOrLoadMatchState();
+            InningsScorecard inn = state.getCurrentInnings();
+
+            if (overProgress != null) {
+                overProgress.setMax(state.rulesProfile.ballsPerOver);
+                overProgress.setProgress(inn.ballsInCurrentOver);
             }
-            if (byesBtn != null) {
-                byesBtn.setOnClickListener(recordHelper);
+            oversField.setText(inn.battingTeamName + " " + inn.getScoreSlashWickets()
+                    + " (" + inn.getOversNotation() + " Overs)");
+            if (fixtureTitleView != null) {
+                fixtureTitleView.setText(state.teamAName + " vs " + state.teamBName);
             }
-            if (legByesBtn != null) {
-                legByesBtn.setOnClickListener(recordHelper);
+            if (statusPillView != null) {
+                String pill = inn.freeHitArmed
+                        ? "FREE HIT"
+                        : "INNINGS " + inn.inningsNumber + " • " + state.lifecycleStatus.name();
+                statusPillView.setText(pill);
             }
-            if (outBtn != null) {
-                outBtn.setOnClickListener(recordHelper);
+            if (rateLineView != null) {
+                String targetPart = inn.targetRuns > 0
+                        ? String.format(Locale.US, " • Target %d (RRR %.2f)",
+                        inn.targetRuns, inn.getRequiredRunRate(state.rulesProfile.maxOversPerInnings * state.rulesProfile.ballsPerOver))
+                        : "";
+                rateLineView.setText(String.format(Locale.US,
+                        "CRR %.2f%s • %s* & %s • Bowl: %s",
+                        inn.getCurrentRunRate(), targetPart,
+                        inn.currentStrikerName, inn.currentNonStrikerName,
+                        host.getActiveBowlerName()));
             }
-            if (retdBtn != null) {
-                retdBtn.setOnClickListener(recordHelper);
+            if (startInnings2Btn != null) {
+                startInnings2Btn.setEnabled(state.currentInningsNumber == 1);
+                startInnings2Btn.setText(state.currentInningsNumber == 1
+                        ? "Start 2nd Innings" : "Innings 2 Active");
             }
         }
 
         private View buildReportTabView(int section) {
             ScrollView scrollView = new ScrollView(requireContext());
             scrollView.setFillViewport(true);
-            int pad = (int) TypedValue.applyDimension(
-                    TypedValue.COMPLEX_UNIT_DIP, 16, getResources().getDisplayMetrics());
-            scrollView.setPadding(pad, pad, pad, pad);
+            scrollView.setBackgroundColor(ContextCompat.getColor(requireContext(), R.color.Color_Background));
+            int pad = dp(18);
+            scrollView.setPadding(pad, dp(16), pad, dp(88));
 
             LinearLayout container = new LinearLayout(requireContext());
             container.setOrientation(LinearLayout.VERTICAL);
 
+            // Obsidian Live Summary Card at top of Tabs 2, 3, and 4
+            LinearLayout heroCard = new LinearLayout(requireContext());
+            heroCard.setOrientation(LinearLayout.VERTICAL);
+            heroCard.setBackgroundResource(R.drawable.bg_hero_card);
+            LinearLayout.LayoutParams heroLp = new LinearLayout.LayoutParams(
+                    LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT);
+            heroLp.bottomMargin = dp(14);
+            heroCard.setLayoutParams(heroLp);
+
+            LinearLayout topRow = new LinearLayout(requireContext());
+            topRow.setOrientation(LinearLayout.HORIZONTAL);
+            topRow.setGravity(Gravity.CENTER_VERTICAL);
+
+            headerFixtureView = new TextView(requireContext());
+            headerFixtureView.setTextColor(0xCCFFFFFF);
+            headerFixtureView.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13);
+            headerFixtureView.setLayoutParams(new LinearLayout.LayoutParams(
+                    0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
+            topRow.addView(headerFixtureView);
+
+            headerPillView = new TextView(requireContext());
+            headerPillView.setBackgroundResource(R.drawable.bg_pill_badge);
+            headerPillView.setTextColor(0xFFD4AF7A);
+            headerPillView.setTextSize(TypedValue.COMPLEX_UNIT_SP, 10);
+            headerPillView.setTypeface(null, Typeface.BOLD);
+            headerPillView.setPadding(dp(10), dp(3), dp(10), dp(3));
+            topRow.addView(headerPillView);
+            heroCard.addView(topRow);
+
+            headerScoreView = new TextView(requireContext());
+            headerScoreView.setTextColor(0xFFFFFFFF);
+            headerScoreView.setTextSize(TypedValue.COMPLEX_UNIT_SP, 22);
+            headerScoreView.setTypeface(null, Typeface.BOLD);
+            headerScoreView.setFontFeatureSettings("tnum");
+            LinearLayout.LayoutParams scoreLp = new LinearLayout.LayoutParams(
+                    LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT);
+            scoreLp.topMargin = dp(8);
+            headerScoreView.setLayoutParams(scoreLp);
+            heroCard.addView(headerScoreView);
+
+            headerMetaView = new TextView(requireContext());
+            headerMetaView.setTextColor(0xB3FFFFFF);
+            headerMetaView.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12.5f);
+            LinearLayout.LayoutParams metaLp = new LinearLayout.LayoutParams(
+                    LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT);
+            metaLp.topMargin = dp(4);
+            headerMetaView.setLayoutParams(metaLp);
+            heroCard.addView(headerMetaView);
+
+            container.addView(heroCard);
+
+            // Action Buttons Row
             LinearLayout actionRow = new LinearLayout(requireContext());
             actionRow.setOrientation(LinearLayout.HORIZONTAL);
-            actionRow.setGravity(Gravity.END);
+            LinearLayout.LayoutParams actionLp = new LinearLayout.LayoutParams(
+                    LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT);
+            actionLp.bottomMargin = dp(14);
+            actionRow.setLayoutParams(actionLp);
 
-            Button shareBtn = new Button(requireContext());
-            shareBtn.setText("Share Live Score");
-            shareBtn.setOnClickListener(v -> {
+            actionRow.addView(createStyledActionButton("Share Score", false, v -> {
                 if (getActivity() instanceof ScorerTabActivity) {
                     ScorerTabActivity host = (ScorerTabActivity) getActivity();
                     MatchState state = host.getOrLoadMatchState();
@@ -340,13 +589,10 @@ public class ScorerTabActivity extends AppCompatActivity {
                             CricketAnalyticsCalculator.buildShareableScorecardText(state));
                     startActivity(Intent.createChooser(sendIntent, "Share Live Cricket Scorecard"));
                 }
-            });
-            actionRow.addView(shareBtn);
+            }));
 
             if (section == 4) {
-                Button aiBtn = new Button(requireContext());
-                aiBtn.setText("Offline AI Comm");
-                aiBtn.setOnClickListener(v -> {
+                actionRow.addView(createStyledActionButton("Generate AI Comm", false, v -> {
                     if (getActivity() instanceof ScorerTabActivity) {
                         ScorerTabActivity host = (ScorerTabActivity) getActivity();
                         MatchState current = host.getOrLoadMatchState();
@@ -356,40 +602,77 @@ public class ScorerTabActivity extends AppCompatActivity {
                         for (CommentaryEntry entry : entries) {
                             host.getDbHandler().saveCommentaryEntry(entry);
                         }
-                        updateReportText(section);
+                        host.refreshAllTabs();
                         Snackbar.make(scrollView,
                                 "Generated " + entries.size() + " offline AI commentary lines",
                                 Snackbar.LENGTH_SHORT).show();
                     }
-                });
-                actionRow.addView(aiBtn);
+                }));
 
-                Button confirmBtn = new Button(requireContext());
-                confirmBtn.setText("Confirm Official Result");
-                confirmBtn.setOnClickListener(v -> {
+                actionRow.addView(createStyledActionButton("Confirm Result", true, v -> {
                     if (getActivity() instanceof ScorerTabActivity) {
                         ScorerTabActivity host = (ScorerTabActivity) getActivity();
                         MatchState current = host.getOrLoadMatchState();
                         host.getDbHandler().confirmAndCommitMatchStats(current.matchUuid, false);
-                        updateReportText(section);
+                        host.refreshAllTabs();
                         Snackbar.make(scrollView, "Match Confirmed & Career Stats Updated",
                                 Snackbar.LENGTH_SHORT).show();
                     }
-                });
-                actionRow.addView(confirmBtn);
+                }));
+            } else {
+                actionRow.addView(createStyledActionButton("Open Full Scorer", true, v -> {
+                    if (getActivity() instanceof ScorerTabActivity) {
+                        ScorerTabActivity host = (ScorerTabActivity) getActivity();
+                        Intent intent = new Intent(requireContext(), ScorerPadActivity.class);
+                        intent.putExtra(ScorerPadActivity.EXTRA_MATCH_UUID, host.getOrLoadMatchState().matchUuid);
+                        startActivity(intent);
+                    }
+                }));
             }
 
             container.addView(actionRow);
 
+            // Grouped Surface Report Card
+            LinearLayout reportCard = new LinearLayout(requireContext());
+            reportCard.setOrientation(LinearLayout.VERTICAL);
+            reportCard.setBackgroundResource(R.drawable.bg_grouped_surface);
+            reportCard.setPadding(dp(16), dp(16), dp(16), dp(16));
+
             dynamicReportTextView = new TextView(requireContext());
             dynamicReportTextView.setTypeface(Typeface.MONOSPACE);
-            dynamicReportTextView.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13);
-            dynamicReportTextView.setPadding(0, pad / 2, 0, pad);
-            container.addView(dynamicReportTextView);
+            dynamicReportTextView.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12.5f);
+            dynamicReportTextView.setTextColor(ContextCompat.getColor(requireContext(), R.color.colorTextPrimary));
+            dynamicReportTextView.setLineSpacing(dp(3), 1f);
+            reportCard.addView(dynamicReportTextView);
 
+            container.addView(reportCard);
             scrollView.addView(container);
             updateReportText(section);
             return scrollView;
+        }
+
+        private Button createStyledActionButton(String label, boolean primary, View.OnClickListener listener) {
+            Button btn = new Button(requireContext());
+            btn.setText(label);
+            btn.setAllCaps(false);
+            btn.setTextSize(12.5f);
+            btn.setStateListAnimator(null);
+            btn.setMinHeight(dp(44));
+            btn.setMinimumHeight(dp(44));
+            btn.setPadding(dp(10), dp(6), dp(10), dp(6));
+            if (primary) {
+                btn.setBackgroundColor(ContextCompat.getColor(requireContext(), R.color.colorPrimary));
+                btn.setTextColor(ContextCompat.getColor(requireContext(), R.color.colorOnPrimary));
+            } else {
+                btn.setBackgroundResource(R.drawable.bg_grouped_surface);
+                btn.setTextColor(ContextCompat.getColor(requireContext(), R.color.colorTextPrimary));
+            }
+            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
+                    0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f);
+            lp.setMargins(dp(3), 0, dp(3), 0);
+            btn.setLayoutParams(lp);
+            btn.setOnClickListener(listener);
+            return btn;
         }
 
         private void updateReportText(int section) {
@@ -398,6 +681,27 @@ public class ScorerTabActivity extends AppCompatActivity {
             }
             ScorerTabActivity host = (ScorerTabActivity) getActivity();
             MatchState state = host.getOrLoadMatchState();
+            InningsScorecard inn = state.getCurrentInnings();
+
+            if (headerFixtureView != null) {
+                headerFixtureView.setText(state.teamAName + " vs " + state.teamBName);
+            }
+            if (headerPillView != null) {
+                headerPillView.setText(state.lifecycleStatus.name());
+            }
+            if (headerScoreView != null) {
+                headerScoreView.setText(inn.battingTeamName + " " + inn.getScoreSlashWickets()
+                        + " (" + inn.getOversNotation() + " ov)");
+            }
+            if (headerMetaView != null) {
+                String chasePart = inn.targetRuns > 0
+                        ? String.format(Locale.US, " • Target %d (RRR %.2f)",
+                        inn.targetRuns, inn.getRequiredRunRate(state.rulesProfile.maxOversPerInnings * state.rulesProfile.ballsPerOver))
+                        : "";
+                headerMetaView.setText(String.format(Locale.US, "Innings %d • CRR %.2f%s • %s",
+                        inn.inningsNumber, inn.getCurrentRunRate(), chasePart, state.rulesProfile.profileName));
+            }
+
             if (section == 2) {
                 dynamicReportTextView.setText(CricketAnalyticsCalculator.buildFullScorecardReport(state));
             } else if (section == 3) {
@@ -423,7 +727,6 @@ public class ScorerTabActivity extends AppCompatActivity {
                     }
                     sb.append("\n");
                 }
-                InningsScorecard inn = state.getCurrentInnings();
                 if (inn.commentaryLog.isEmpty()) {
                     sb.append("  No balls bowled yet in Innings ").append(inn.inningsNumber).append(".\n");
                 } else {
@@ -434,6 +737,10 @@ public class ScorerTabActivity extends AppCompatActivity {
                 }
                 dynamicReportTextView.setText(sb.toString());
             }
+        }
+
+        private int dp(int value) {
+            return Math.round(value * getResources().getDisplayMetrics().density);
         }
     }
 
