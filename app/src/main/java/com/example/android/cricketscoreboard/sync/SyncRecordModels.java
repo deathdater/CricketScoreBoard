@@ -18,6 +18,7 @@ public final class SyncRecordModels {
     public static final String ENTITY_GROUND = "GROUND";
     public static final String ENTITY_PLAYER = "PLAYER";
     public static final String ENTITY_SCHEDULE = "SCHEDULE";
+    public static final String ENTITY_MATCH = "MATCH";
 
     public static final String OP_UPSERT = "UPSERT";
     public static final String OP_DELETE = "DELETE";
@@ -49,6 +50,104 @@ public final class SyncRecordModels {
         public long createdAt;
         public int retryCount;
         public String lastError;
+    }
+
+    /**
+     * Synchronizable representation of an event-sourced match session ({@code MATCH_SESSIONS}
+     * + its ordered {@code MATCH_DELIVERY_EVENTS} payload) stored at
+     * {@code /clubs/{clubId}/matches/{syncUuid}}.
+     */
+    public static final class MatchSyncRecord {
+        public String syncUuid;
+        public String clubId;
+        public int teamAId;
+        public String teamAName;
+        public int teamBId;
+        public String teamBName;
+        public String rulesSnapshot;
+        public String lifecycleStatus;
+        public int currentInnings;
+        public String resultText;
+        public String serializedEvents;
+        public long updatedAt;
+        public boolean isDeleted;
+        public long remoteVersion;
+
+        public JSONObject toJson() throws JSONException {
+            JSONObject obj = new JSONObject();
+            obj.put("syncUuid", syncUuid == null ? "" : syncUuid);
+            obj.put("clubId", clubId == null ? "" : clubId);
+            obj.put("teamAId", teamAId);
+            obj.put("teamAName", teamAName == null ? "Team A" : teamAName);
+            obj.put("teamBId", teamBId);
+            obj.put("teamBName", teamBName == null ? "Team B" : teamBName);
+            obj.put("rulesSnapshot", rulesSnapshot == null ? "" : rulesSnapshot);
+            obj.put("lifecycleStatus", lifecycleStatus == null ? "PROVISIONAL" : lifecycleStatus);
+            obj.put("currentInnings", currentInnings);
+            obj.put("resultText", resultText == null ? "" : resultText);
+            obj.put("serializedEvents", serializedEvents == null ? "" : serializedEvents);
+            obj.put("updatedAt", updatedAt);
+            obj.put("isDeleted", isDeleted);
+            obj.put("remoteVersion", remoteVersion);
+            return obj;
+        }
+
+        public static MatchSyncRecord fromJson(JSONObject obj) {
+            MatchSyncRecord r = new MatchSyncRecord();
+            r.syncUuid = obj.optString("syncUuid", "");
+            r.clubId = obj.optString("clubId", "");
+            r.teamAId = obj.optInt("teamAId", 1);
+            r.teamAName = obj.optString("teamAName", "Team A");
+            r.teamBId = obj.optInt("teamBId", 2);
+            r.teamBName = obj.optString("teamBName", "Team B");
+            r.rulesSnapshot = obj.optString("rulesSnapshot", "");
+            r.lifecycleStatus = obj.optString("lifecycleStatus", "PROVISIONAL");
+            r.currentInnings = obj.optInt("currentInnings", 1);
+            r.resultText = obj.optString("resultText", "");
+            r.serializedEvents = obj.optString("serializedEvents", "");
+            r.updatedAt = obj.optLong("updatedAt", 0L);
+            r.isDeleted = obj.optBoolean("isDeleted", false);
+            r.remoteVersion = obj.optLong("remoteVersion", 0L);
+            return r;
+        }
+
+        public Map<String, Object> toFirestoreMap() {
+            Map<String, Object> map = new HashMap<>();
+            map.put("syncUuid", syncUuid == null ? "" : syncUuid);
+            map.put("clubId", clubId == null ? "" : clubId);
+            map.put("teamAId", teamAId);
+            map.put("teamAName", teamAName == null ? "Team A" : teamAName);
+            map.put("teamBId", teamBId);
+            map.put("teamBName", teamBName == null ? "Team B" : teamBName);
+            map.put("rulesSnapshot", rulesSnapshot == null ? "" : rulesSnapshot);
+            map.put("lifecycleStatus", lifecycleStatus == null ? "PROVISIONAL" : lifecycleStatus);
+            map.put("currentInnings", currentInnings);
+            map.put("resultText", resultText == null ? "" : resultText);
+            map.put("serializedEvents", serializedEvents == null ? "" : serializedEvents);
+            map.put("updatedAt", updatedAt);
+            map.put("isDeleted", isDeleted);
+            map.put("remoteVersion", remoteVersion);
+            return map;
+        }
+
+        public static MatchSyncRecord fromFirestoreMap(Map<String, Object> map) {
+            MatchSyncRecord r = new MatchSyncRecord();
+            r.syncUuid = asString(map.get("syncUuid"), "");
+            r.clubId = asString(map.get("clubId"), "");
+            r.teamAId = asInt(map.get("teamAId"), 1);
+            r.teamAName = asString(map.get("teamAName"), "Team A");
+            r.teamBId = asInt(map.get("teamBId"), 2);
+            r.teamBName = asString(map.get("teamBName"), "Team B");
+            r.rulesSnapshot = asString(map.get("rulesSnapshot"), "");
+            r.lifecycleStatus = asString(map.get("lifecycleStatus"), "PROVISIONAL");
+            r.currentInnings = asInt(map.get("currentInnings"), 1);
+            r.resultText = asString(map.get("resultText"), "");
+            r.serializedEvents = asString(map.get("serializedEvents"), "");
+            r.updatedAt = asLong(map.get("updatedAt"), 0L);
+            r.isDeleted = Boolean.TRUE.equals(map.get("isDeleted"));
+            r.remoteVersion = asLong(map.get("remoteVersion"), 0L);
+            return r;
+        }
     }
 
     /**

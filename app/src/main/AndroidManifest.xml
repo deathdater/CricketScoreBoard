@@ -72,6 +72,10 @@
             android:parentActivityName=".views.LandingPageActivity"
             android:screenOrientation="portrait"
             android:theme="@style/AppTheme.NoActionBar" />
+        <activity
+            android:name=".views.PlatformHubActivity"
+            android:label="Global Cricket Platform"
+            android:parentActivityName=".views.LandingPageActivity" />
     </application>
 
 </manifest>

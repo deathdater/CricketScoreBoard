@@ -9,3 +9,6 @@
 .externalNativeBuild
 ._*
 /app/build
+functions/node_modules/
+functions/lib/
+app/google-services.json

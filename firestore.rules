@@ -6,11 +6,27 @@ service cloud.firestore {
       return request.auth != null;
     }
 
-    function isClubMember(clubId) {
-      return isSignedIn() && (
-        clubId == ("club_" + request.auth.uid) ||
-        exists(/databases/$(database)/documents/clubs/$(clubId)/members/$(request.auth.uid))
-      );
+    // Server-enforced SuperAdmin custom claim (provisioned exclusively via bootstrapSuperAdmin Cloud Function)
+    function isSuperAdmin() {
+      return isSignedIn() && request.auth.token.superAdmin == true;
+    }
+
+    function memberDoc(clubId) {
+      return get(/databases/$(database)/documents/clubs/$(clubId)/members/$(request.auth.uid));
+    }
+
+    function isActiveClubMember(clubId) {
+      return isSignedIn()
+        && exists(/databases/$(database)/documents/clubs/$(clubId)/members/$(request.auth.uid))
+        && memberDoc(clubId).data.status == 'ACTIVE';
+    }
+
+    function hasClubRole(clubId, role) {
+      return isActiveClubMember(clubId) && (role in memberDoc(clubId).data.roles);
+    }
+
+    function isClubAdmin(clubId) {
+      return hasClubRole(clubId, 'CLUB_ADMIN') || isSuperAdmin();
     }
 
     function hasValidSyncMeta() {
@@ -23,34 +39,104 @@ service cloud.firestore {
         && request.resource.data.remoteVersion is int;
     }
 
-    match /clubs/{clubId} {
-      allow read: if isClubMember(clubId);
-      allow create: if isSignedIn();
-      allow update: if isClubMember(clubId);
+    // 1. Global Platform Governance Singleton (Single SuperAdmin enforcement)
+    match /platform/{docId} {
+      allow read: if isSuperAdmin();
+      allow write: if false; // Server-side Cloud Functions (Admin SDK) only
+    }
+
+    // 2. Global Immutable Audit Logs
+    match /auditLogs/{logId} {
+      allow read: if isSuperAdmin();
+      allow write: if false; // Append-only via Cloud Functions
+    }
+
+    // 3. Global User Identities (Single account per person across all clubs)
+    match /users/{uid} {
+      allow read: if isSignedIn() && (request.auth.uid == uid || isSuperAdmin());
+      allow create: if isSignedIn()
+        && request.auth.uid == uid
+        && !('superAdmin' in request.resource.data)
+        && !('approvedClubIds' in request.resource.data);
+      allow update: if isSignedIn()
+        && request.auth.uid == uid
+        && !request.resource.data.diff(resource.data).affectedKeys()
+            .hasAny(['superAdmin', 'approvedClubIds', 'roleClaimsVersion']);
       allow delete: if false;
 
+      match /notifications/{notifId} {
+        allow read: if isSignedIn() && request.auth.uid == uid;
+        allow update: if isSignedIn()
+          && request.auth.uid == uid
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['read', 'readAt']);
+        allow create, delete: if false; // Created via Cloud Functions only
+      }
+    }
+
+    // 4. ClubAdmin Onboarding Applications (Visible ONLY to applicant & SuperAdmin)
+    match /clubApplications/{appId} {
+      allow read: if isSuperAdmin()
+        || (isSignedIn() && resource.data.applicantUid == request.auth.uid);
+      allow create: if isSignedIn()
+        && request.resource.data.applicantUid == request.auth.uid
+        && request.resource.data.status == 'PENDING_REVIEW'
+        && request.resource.data.clubName is string
+        && request.resource.data.clubName.size() >= 3;
+      // Status transitions (APPROVED / REJECTED / INFO_REQUIRED) must execute via Cloud Functions
+      allow update, delete: if false;
+    }
+
+    // 5. Multi-Tenant Club Namespaces
+    match /clubs/{clubId} {
+      // Active club summaries are discoverable by signed-in players; suspended clubs only by ClubAdmin/SuperAdmin
+      allow read: if (isSignedIn() && resource.data.status == 'ACTIVE')
+        || isActiveClubMember(clubId)
+        || isSuperAdmin();
+      // Active clubs can ONLY be provisioned by SuperAdmin-authorized Cloud Function
+      allow create, delete: if false;
+      // ClubAdmin may update club configuration/branding, but never club lifecycle status or ownerUid
+      allow update: if isClubAdmin(clubId)
+        && !request.resource.data.diff(resource.data).affectedKeys()
+            .hasAny(['status', 'ownerUid', 'provisionedAt']);
+
+      // Club Memberships — Server-only writes prevent privilege escalation / self-join
       match /members/{memberUid} {
-        allow read: if isClubMember(clubId);
-        allow write: if isSignedIn() && (
-          request.auth.uid == memberUid ||
-          resource.data.role == 'owner'
-        );
+        allow read: if isActiveClubMember(clubId)
+          || isSuperAdmin()
+          || (isSignedIn() && request.auth.uid == memberUid);
+        allow write: if false; // Managed exclusively by reviewMembershipRequest / reviewClubApplication Functions
       }
 
+      // Player / Scorer / Umpire / Commentator Membership Applications
+      match /membershipRequests/{reqId} {
+        allow read: if isClubAdmin(clubId)
+          || (isSignedIn() && resource.data.applicantUid == request.auth.uid);
+        allow create: if isSignedIn()
+          && request.resource.data.applicantUid == request.auth.uid
+          && request.resource.data.clubId == clubId
+          && request.resource.data.status == 'PENDING';
+        allow update: if isSignedIn()
+          && resource.data.applicantUid == request.auth.uid
+          && request.resource.data.status == 'WITHDRAWN'
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'updatedAt']);
+        allow delete: if false;
+      }
+
+      // Club Operational Collections (Teams, Players, Schedules, Grounds, Rules Profiles)
       match /teams/{teamUuid} {
-        allow read: if isClubMember(clubId);
-        allow create, update: if isClubMember(clubId)
+        allow read: if isActiveClubMember(clubId) || isSuperAdmin();
+        allow create, update: if isClubAdmin(clubId)
           && hasValidSyncMeta()
           && request.resource.data.syncUuid == teamUuid
           && request.resource.data.clubId == clubId
           && request.resource.data.teamName is string
           && request.resource.data.teamName.size() > 0;
-        allow delete: if false; // Enforce tombstone soft-deletes (isDeleted == true)
+        allow delete: if false;
       }
 
       match /players/{playerUuid} {
-        allow read: if isClubMember(clubId);
-        allow create, update: if isClubMember(clubId)
+        allow read: if isActiveClubMember(clubId) || isSuperAdmin();
+        allow create, update: if isClubAdmin(clubId)
           && hasValidSyncMeta()
           && request.resource.data.syncUuid == playerUuid
           && request.resource.data.clubId == clubId
@@ -60,8 +146,8 @@ service cloud.firestore {
       }
 
       match /schedules/{scheduleUuid} {
-        allow read: if isClubMember(clubId);
-        allow create, update: if isClubMember(clubId)
+        allow read: if isActiveClubMember(clubId) || isSuperAdmin();
+        allow create, update: if (isClubAdmin(clubId) || hasClubRole(clubId, 'SCORER'))
           && hasValidSyncMeta()
           && request.resource.data.syncUuid == scheduleUuid
           && request.resource.data.clubId == clubId
@@ -71,12 +157,78 @@ service cloud.firestore {
       }
 
       match /grounds/{groundUuid} {
-        allow read: if isClubMember(clubId);
-        allow create, update: if isClubMember(clubId)
+        allow read: if isActiveClubMember(clubId) || isSuperAdmin();
+        allow create, update: if isClubAdmin(clubId)
           && hasValidSyncMeta()
           && request.resource.data.syncUuid == groundUuid
           && request.resource.data.clubId == clubId;
         allow delete: if false;
+      }
+
+      match /rulesProfiles/{profileId} {
+        allow read: if isActiveClubMember(clubId) || isSuperAdmin();
+        allow create, update: if isClubAdmin(clubId);
+        allow delete: if false;
+      }
+
+      // Matches & Role-Separated Match Event Streams
+      match /matches/{matchUuid} {
+        allow read: if isActiveClubMember(clubId)
+          || isSuperAdmin()
+          || (resource.data.isPublic == true);
+        allow create: if isClubAdmin(clubId) || hasClubRole(clubId, 'SCORER');
+        allow update: if isClubAdmin(clubId)
+          || (hasClubRole(clubId, 'SCORER') && request.auth.uid in resource.data.assignedScorerUids);
+        allow delete: if false;
+
+        // Scorer-owned delivery events (Umpires and Commentators cannot mutate)
+        match /events/{eventUuid} {
+          allow read: if isActiveClubMember(clubId) || isSuperAdmin();
+          allow create, update: if isClubAdmin(clubId)
+            || (hasClubRole(clubId, 'SCORER')
+                && request.auth.uid in get(/databases/$(database)/documents/clubs/$(clubId)/matches/$(matchUuid)).data.assignedScorerUids);
+          allow delete: if false;
+        }
+
+        // Umpire-owned decision & verification events
+        match /umpireEvents/{eventUuid} {
+          allow read: if isActiveClubMember(clubId) || isSuperAdmin();
+          allow create: if isClubAdmin(clubId)
+            || (hasClubRole(clubId, 'UMPIRE')
+                && request.auth.uid in get(/databases/$(database)/documents/clubs/$(clubId)/matches/$(matchUuid)).data.assignedUmpireUids);
+          allow update, delete: if false;
+        }
+
+        // Commentator-owned & moderated AI commentary stream
+        match /commentary/{commentaryId} {
+          allow read: if isActiveClubMember(clubId) || isSuperAdmin();
+          allow create, update: if isClubAdmin(clubId)
+            || (hasClubRole(clubId, 'COMMENTATOR')
+                && request.auth.uid in get(/databases/$(database)/documents/clubs/$(clubId)/matches/$(matchUuid)).data.assignedCommentatorUids);
+          allow delete: if false;
+        }
+      }
+
+      // Premier League-Style Auctions — All state transitions & bids are strictly Server-Authoritative
+      match /auctions/{auctionId} {
+        allow read: if isActiveClubMember(clubId) || isSuperAdmin();
+        allow write: if false; // Exclusively via Cloud Functions transactions
+
+        match /{subCollection}/{docId} {
+          allow read: if isActiveClubMember(clubId) || isSuperAdmin();
+          allow write: if false;
+        }
+      }
+
+      // Club Backups & Audit Logs — Server-only writes
+      match /backups/{backupId} {
+        allow read: if isClubAdmin(clubId);
+        allow write: if false;
+      }
+
+      match /auditLogs/{logId} {
+        allow read: if isClubAdmin(clubId);
+        allow write: if false;
       }
     }
   }

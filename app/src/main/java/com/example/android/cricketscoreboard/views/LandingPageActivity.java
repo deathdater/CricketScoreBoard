@@ -115,6 +115,10 @@ public class LandingPageActivity extends AppCompatActivity {
 
     @Override
     public boolean onOptionsItemSelected(MenuItem item) {
+        if (item.getItemId() == R.id.action_platform_hub) {
+            startActivity(new Intent(this, PlatformHubActivity.class));
+            return true;
+        }
         if (item.getItemId() == R.id.action_settings) {
             UiSettingsDialog.show(this);
             return true;

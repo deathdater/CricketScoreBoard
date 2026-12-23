@@ -3,6 +3,7 @@ package com.example.android.cricketscoreboard.sync;
 import android.content.Context;
 import android.util.Log;
 
+import com.example.android.cricketscoreboard.sync.SyncRecordModels.MatchSyncRecord;
 import com.example.android.cricketscoreboard.sync.SyncRecordModels.PlayerSyncRecord;
 import com.example.android.cricketscoreboard.sync.SyncRecordModels.ScheduleSyncRecord;
 import com.example.android.cricketscoreboard.sync.SyncRecordModels.TeamSyncRecord;
@@ -227,6 +228,44 @@ public final class FirestoreRemoteStore implements SyncRemoteStore {
                 Map<String, Object> data = doc.getData();
                 if (data != null) {
                     list.add(ScheduleSyncRecord.fromFirestoreMap(data));
+                }
+            }
+        }
+        return list;
+    }
+
+    @Override
+    public void upsertMatch(String clubId, MatchSyncRecord record) throws Exception {
+        String safeClub = SyncPreferences.sanitizeClubId(clubId);
+        FirebaseFirestore db = FirebaseFirestore.getInstance();
+        Tasks.await(
+                db.collection("clubs")
+                        .document(safeClub)
+                        .collection("matches")
+                        .document(record.syncUuid)
+                        .set(record.toFirestoreMap(), SetOptions.merge()),
+                TIMEOUT_SECONDS,
+                TimeUnit.SECONDS
+        );
+    }
+
+    @Override
+    public List<MatchSyncRecord> fetchMatchesUpdatedSince(String clubId, long sinceTimestamp) throws Exception {
+        String safeClub = SyncPreferences.sanitizeClubId(clubId);
+        FirebaseFirestore db = FirebaseFirestore.getInstance();
+        Query query = db.collection("clubs")
+                .document(safeClub)
+                .collection("matches")
+                .whereGreaterThan("updatedAt", sinceTimestamp)
+                .orderBy("updatedAt", Query.Direction.ASCENDING)
+                .limit(100);
+        QuerySnapshot snap = Tasks.await(query.get(), TIMEOUT_SECONDS, TimeUnit.SECONDS);
+        List<MatchSyncRecord> list = new ArrayList<>();
+        if (snap != null) {
+            for (DocumentSnapshot doc : snap.getDocuments()) {
+                Map<String, Object> data = doc.getData();
+                if (data != null) {
+                    list.add(MatchSyncRecord.fromFirestoreMap(data));
                 }
             }
         }

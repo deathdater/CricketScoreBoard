@@ -1,5 +1,6 @@
 package com.example.android.cricketscoreboard.sync;
 
+import com.example.android.cricketscoreboard.sync.SyncRecordModels.MatchSyncRecord;
 import com.example.android.cricketscoreboard.sync.SyncRecordModels.PlayerSyncRecord;
 import com.example.android.cricketscoreboard.sync.SyncRecordModels.ScheduleSyncRecord;
 import com.example.android.cricketscoreboard.sync.SyncRecordModels.TeamSyncRecord;
@@ -23,11 +24,18 @@ public interface SyncRemoteStore {
 
     void upsertSchedule(String clubId, ScheduleSyncRecord record) throws Exception;
 
+    default void upsertMatch(String clubId, MatchSyncRecord record) throws Exception {
+    }
+
     List<TeamSyncRecord> fetchTeamsUpdatedSince(String clubId, long sinceTimestamp) throws Exception;
 
     List<PlayerSyncRecord> fetchPlayersUpdatedSince(String clubId, long sinceTimestamp) throws Exception;
 
     List<ScheduleSyncRecord> fetchSchedulesUpdatedSince(String clubId, long sinceTimestamp) throws Exception;
+
+    default List<MatchSyncRecord> fetchMatchesUpdatedSince(String clubId, long sinceTimestamp) throws Exception {
+        return java.util.Collections.emptyList();
+    }
 
     int countRemoteRecords(String clubId) throws Exception;
 }

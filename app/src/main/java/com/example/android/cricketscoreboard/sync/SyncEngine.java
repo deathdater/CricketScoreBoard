@@ -5,6 +5,7 @@ import android.util.Log;
 
 import com.example.android.cricketscoreboard.DatabaseHandler;
 import com.example.android.cricketscoreboard.sync.SyncRecordModels.ConflictResolutionPolicy;
+import com.example.android.cricketscoreboard.sync.SyncRecordModels.MatchSyncRecord;
 import com.example.android.cricketscoreboard.sync.SyncRecordModels.OutboxItem;
 import com.example.android.cricketscoreboard.sync.SyncRecordModels.PlayerSyncRecord;
 import com.example.android.cricketscoreboard.sync.SyncRecordModels.ScheduleSyncRecord;
@@ -194,6 +195,17 @@ public final class SyncEngine {
                         rec.updatedAt = System.currentTimeMillis();
                     }
                     remoteStore.upsertSchedule(clubId, rec);
+                    db.markOutboxItemSynced(item.outboxId, item.entityType, item.entityUuid, rec.remoteVersion);
+                    summary.pushedCount++;
+
+                } else if (SyncRecordModels.ENTITY_MATCH.equals(item.entityType)) {
+                    MatchSyncRecord rec = MatchSyncRecord.fromJson(new JSONObject(item.payloadJson));
+                    rec.clubId = clubId;
+                    rec.remoteVersion = rec.remoteVersion + 1;
+                    if (rec.updatedAt <= 0L) {
+                        rec.updatedAt = System.currentTimeMillis();
+                    }
+                    remoteStore.upsertMatch(clubId, rec);
                     db.markOutboxItemSynced(item.outboxId, item.entityType, item.entityUuid, rec.remoteVersion);
                     summary.pushedCount++;
 

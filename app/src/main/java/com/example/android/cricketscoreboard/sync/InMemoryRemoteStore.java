@@ -1,5 +1,6 @@
 package com.example.android.cricketscoreboard.sync;
 
+import com.example.android.cricketscoreboard.sync.SyncRecordModels.MatchSyncRecord;
 import com.example.android.cricketscoreboard.sync.SyncRecordModels.PlayerSyncRecord;
 import com.example.android.cricketscoreboard.sync.SyncRecordModels.ScheduleSyncRecord;
 import com.example.android.cricketscoreboard.sync.SyncRecordModels.TeamSyncRecord;
@@ -25,6 +26,7 @@ public final class InMemoryRemoteStore implements SyncRemoteStore {
     private final Map<String, Map<String, Map<String, Object>>> clubTeams = new HashMap<>();
     private final Map<String, Map<String, Map<String, Object>>> clubPlayers = new HashMap<>();
     private final Map<String, Map<String, Map<String, Object>>> clubSchedules = new HashMap<>();
+    private final Map<String, Map<String, Map<String, Object>>> clubMatches = new HashMap<>();
     private int transientFailuresRemaining = 0;
 
     private InMemoryRemoteStore() {
@@ -38,6 +40,7 @@ public final class InMemoryRemoteStore implements SyncRemoteStore {
         clubTeams.clear();
         clubPlayers.clear();
         clubSchedules.clear();
+        clubMatches.clear();
         transientFailuresRemaining = 0;
     }
 
@@ -143,6 +146,36 @@ public final class InMemoryRemoteStore implements SyncRemoteStore {
         if (map != null) {
             for (Map<String, Object> raw : map.values()) {
                 ScheduleSyncRecord rec = ScheduleSyncRecord.fromFirestoreMap(raw);
+                if (rec.updatedAt > sinceTimestamp) {
+                    list.add(rec);
+                }
+            }
+        }
+        Collections.sort(list, Comparator.comparingLong(a -> a.updatedAt));
+        return list;
+    }
+
+    @Override
+    public synchronized void upsertMatch(String clubId, MatchSyncRecord record) throws Exception {
+        checkSimulatedFailure();
+        String safeClub = SyncPreferences.sanitizeClubId(clubId);
+        Map<String, Map<String, Object>> map = clubMatches.get(safeClub);
+        if (map == null) {
+            map = new HashMap<>();
+            clubMatches.put(safeClub, map);
+        }
+        map.put(record.syncUuid, new HashMap<>(record.toFirestoreMap()));
+    }
+
+    @Override
+    public synchronized List<MatchSyncRecord> fetchMatchesUpdatedSince(String clubId, long sinceTimestamp) throws Exception {
+        checkSimulatedFailure();
+        String safeClub = SyncPreferences.sanitizeClubId(clubId);
+        Map<String, Map<String, Object>> map = clubMatches.get(safeClub);
+        List<MatchSyncRecord> list = new ArrayList<>();
+        if (map != null) {
+            for (Map<String, Object> raw : map.values()) {
+                MatchSyncRecord rec = MatchSyncRecord.fromFirestoreMap(raw);
                 if (rec.updatedAt > sinceTimestamp) {
                     list.add(rec);
                 }

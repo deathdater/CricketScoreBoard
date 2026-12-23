@@ -26,6 +26,11 @@ import com.example.android.cricketscoreboard.entity.Rules;
 import com.example.android.cricketscoreboard.entity.Schedules;
 import com.example.android.cricketscoreboard.entity.Teams;
 import com.example.android.cricketscoreboard.entity.Users;
+import com.example.android.cricketscoreboard.platform.PlatformModels.AuditLogEntry;
+import com.example.android.cricketscoreboard.platform.PlatformModels.CommentaryApprovalState;
+import com.example.android.cricketscoreboard.platform.PlatformModels.CommentaryEntry;
+import com.example.android.cricketscoreboard.platform.PlatformModels.CommentarySource;
+import com.example.android.cricketscoreboard.platform.PlatformModels.UmpireDecisionEvent;
 import com.example.android.cricketscoreboard.scoring.CricketRulesProfile;
 import com.example.android.cricketscoreboard.scoring.CricketScoringEngine;
 import com.example.android.cricketscoreboard.scoring.DeliveryEvent;
@@ -37,6 +42,7 @@ import com.example.android.cricketscoreboard.scoring.MatchState.MatchLifecycleSt
 import com.example.android.cricketscoreboard.sync.CricketSyncWorker;
 import com.example.android.cricketscoreboard.sync.SyncPreferences;
 import com.example.android.cricketscoreboard.sync.SyncRecordModels;
+import com.example.android.cricketscoreboard.sync.SyncRecordModels.MatchSyncRecord;
 import com.example.android.cricketscoreboard.sync.SyncRecordModels.OutboxItem;
 import com.example.android.cricketscoreboard.sync.SyncRecordModels.PlayerSyncRecord;
 import com.example.android.cricketscoreboard.sync.SyncRecordModels.ScheduleSyncRecord;
@@ -56,7 +62,8 @@ public class DatabaseHandler extends SQLiteOpenHelper {
     // v2: fixed MATCH_DETAILS schema (missing USER_EMAIL_ID column type).
     // v3: added offline-first cloud sync metadata columns + SYNC_OUTBOX table.
     // v4: added configurable RULES_PROFILES, MATCH_SESSIONS, and event-sourced MATCH_DELIVERY_EVENTS.
-    private static final int DATABASE_VERSION = 4;
+    // v5: added multi-tenant MATCH_OFFICIAL_EVENTS (Umpire), MATCH_COMMENTARY (Human + Offline AI), and PLATFORM_AUDIT_LOGS.
+    private static final int DATABASE_VERSION = 5;
     //Declaring Database Name
     private SQLiteDatabase db;
     private final Context appContext;
@@ -156,6 +163,46 @@ public class DatabaseHandler extends SQLiteOpenHelper {
             + COLUMN_EVENT_PAYLOAD + " TEXT NOT NULL,"
             + COLUMN_UPDATED_AT + " INTEGER NOT NULL,"
             + COLUMN_EVENT_IS_UNDONE + " INTEGER DEFAULT 0);";
+
+    // v5: Umpire Decision & Match Official Events Table (Separated from Scorer Events)
+    public static final String TABLE_MATCH_OFFICIAL_EVENTS = "MATCH_OFFICIAL_EVENTS";
+    public static final String CREATE_TABLE_MATCH_OFFICIAL_EVENTS = "CREATE TABLE IF NOT EXISTS " + TABLE_MATCH_OFFICIAL_EVENTS + "("
+            + "DECISION_ID TEXT PRIMARY KEY,"
+            + "MATCH_UUID TEXT NOT NULL,"
+            + COLUMN_CLUB_ID + " TEXT,"
+            + "UMPIRE_UID TEXT,"
+            + "UMPIRE_NAME TEXT,"
+            + "LINKED_EVENT_UUID TEXT,"
+            + "DECISION_TYPE TEXT NOT NULL,"
+            + "OBSERVATION_NOTE TEXT,"
+            + "CREATED_AT INTEGER NOT NULL);";
+
+    // v5: Human & Offline AI Commentary Table (Deduplicated per delivery event)
+    public static final String TABLE_MATCH_COMMENTARY = "MATCH_COMMENTARY";
+    public static final String CREATE_TABLE_MATCH_COMMENTARY = "CREATE TABLE IF NOT EXISTS " + TABLE_MATCH_COMMENTARY + "("
+            + "COMMENTARY_ID TEXT PRIMARY KEY,"
+            + "MATCH_UUID TEXT NOT NULL,"
+            + COLUMN_CLUB_ID + " TEXT,"
+            + "LINKED_EVENT_UUID TEXT,"
+            + "OVER_BALL_LABEL TEXT,"
+            + "COMMENTARY_TEXT TEXT NOT NULL,"
+            + "SOURCE TEXT NOT NULL,"
+            + "APPROVAL_STATE TEXT NOT NULL,"
+            + "AUTHOR_UID TEXT,"
+            + "STYLE_TAG TEXT,"
+            + "CREATED_AT INTEGER NOT NULL);";
+
+    // v5: Local Append-Only Platform Audit Log Table
+    public static final String TABLE_PLATFORM_AUDIT_LOGS = "PLATFORM_AUDIT_LOGS";
+    public static final String CREATE_TABLE_PLATFORM_AUDIT_LOGS = "CREATE TABLE IF NOT EXISTS " + TABLE_PLATFORM_AUDIT_LOGS + "("
+            + "LOG_ID TEXT PRIMARY KEY,"
+            + "ACTOR_UID TEXT NOT NULL,"
+            + "SCOPE TEXT NOT NULL,"
+            + "ACTION TEXT NOT NULL,"
+            + "RESOURCE_ID TEXT,"
+            + "DETAIL TEXT,"
+            + "OUTCOME TEXT NOT NULL,"
+            + "CREATED_AT INTEGER NOT NULL);";
 
     //Declaring all Tables
 
@@ -414,7 +461,10 @@ public class DatabaseHandler extends SQLiteOpenHelper {
                 CREATE_TABLE_SYNC_OUTBOX,
                 CREATE_TABLE_RULES_PROFILES,
                 CREATE_TABLE_MATCH_SESSIONS,
-                CREATE_TABLE_MATCH_DELIVERY_EVENTS};
+                CREATE_TABLE_MATCH_DELIVERY_EVENTS,
+                CREATE_TABLE_MATCH_OFFICIAL_EVENTS,
+                CREATE_TABLE_MATCH_COMMENTARY,
+                CREATE_TABLE_PLATFORM_AUDIT_LOGS};
 
         for (String sql : createStatements) {
             db.execSQL(sql);
@@ -466,6 +516,9 @@ public class DatabaseHandler extends SQLiteOpenHelper {
         db.execSQL(CREATE_TABLE_RULES_PROFILES);
         db.execSQL(CREATE_TABLE_MATCH_SESSIONS);
         db.execSQL(CREATE_TABLE_MATCH_DELIVERY_EVENTS);
+        db.execSQL(CREATE_TABLE_MATCH_OFFICIAL_EVENTS);
+        db.execSQL(CREATE_TABLE_MATCH_COMMENTARY);
+        db.execSQL(CREATE_TABLE_PLATFORM_AUDIT_LOGS);
         ensureTableSyncColumns(db, TABLE_TEAM_DETAILS, COLUMN_TEAM_ID);
         ensureTableSyncColumns(db, TABLE_PLAYER_DETAILS, COLUMN_PLAYER_ID);
         ensureTableSyncColumns(db, TABLE_SCHEDULE_DETAILS, COLUMN_SCHEDULE_MATCH_ID);
@@ -1170,14 +1223,57 @@ public class DatabaseHandler extends SQLiteOpenHelper {
 
     //used to add ground details in DB
     public void addGround(String groundName, String groundCity, Float groundLocationX, Float groundLocationY) {
-
+        if (groundName == null || groundName.trim().isEmpty()) {
+            return;
+        }
+        String syncUuid = UUID.randomUUID().toString();
+        String clubId = getActiveClubId();
+        long now = System.currentTimeMillis();
+        SQLiteDatabase db = this.getWritableDatabase();
+        try {
+            ContentValues cv = new ContentValues();
+            cv.put(COLUMN_GROUND_USER_ID, USERID);
+            cv.put(COLUMN_GROUND_NAME, groundName.trim());
+            cv.put(COLUMN_GROUND_CITY, groundCity == null ? "" : groundCity.trim());
+            cv.put(COLUMN_GROUND_LOC_X, groundLocationX == null ? 0f : groundLocationX);
+            cv.put(COLUMN_GROUND_LOC_Y, groundLocationY == null ? 0f : groundLocationY);
+            cv.put(COLUMN_SYNC_UUID, syncUuid);
+            cv.put(COLUMN_CLUB_ID, clubId);
+            cv.put(COLUMN_UPDATED_AT, now);
+            cv.put(COLUMN_IS_DELETED, 0);
+            cv.put(COLUMN_SYNC_STATUS, SyncRecordModels.STATUS_DIRTY);
+            cv.put(COLUMN_REMOTE_VERSION, 0);
+            db.insert(TABLE_GROUND_DETAILS, null, cv);
+        } finally {
+            db.close();
+        }
     }
-
 
     //used to view all the grounds in DB
     public ArrayList<String> viewAllGrounds() {
-        ArrayList<String> list = new ArrayList<>();
+        return viewGroundsByCity(null);
+    }
 
+    public ArrayList<String> viewGroundsByCity(String cityFilter) {
+        ArrayList<String> list = new ArrayList<>();
+        SQLiteDatabase db = this.getReadableDatabase();
+        String selection = "(" + COLUMN_IS_DELETED + " IS NULL OR " + COLUMN_IS_DELETED + " = 0)";
+        String[] args = null;
+        if (cityFilter != null && !cityFilter.trim().isEmpty()) {
+            selection += " AND LOWER(TRIM(" + COLUMN_GROUND_CITY + ")) = LOWER(TRIM(?))";
+            args = new String[]{cityFilter.trim()};
+        }
+        try (Cursor c = db.query(TABLE_GROUND_DETAILS,
+                new String[]{COLUMN_GROUND_NAME, COLUMN_GROUND_CITY},
+                selection, args, null, null, COLUMN_GROUND_NAME + " ASC")) {
+            while (c.moveToNext()) {
+                String name = c.getString(0);
+                String city = c.getString(1);
+                list.add(city == null || city.isEmpty() ? name : (name + " (" + city + ")"));
+            }
+        } catch (Exception e) {
+            Log.w("DatabaseHandler", "viewGroundsByCity failed", e);
+        }
         return list;
     }
 
@@ -2170,6 +2266,28 @@ public class DatabaseHandler extends SQLiteOpenHelper {
         cv.put(COLUMN_IS_DELETED, 0);
         cv.put(COLUMN_SYNC_STATUS, SyncRecordModels.STATUS_DIRTY);
         db.insertWithOnConflict(TABLE_MATCH_SESSIONS, null, cv, SQLiteDatabase.CONFLICT_REPLACE);
+
+        // Enqueue match session snapshot into SYNC_OUTBOX for offline-first cloud sync
+        try {
+            MatchSyncRecord rec = new MatchSyncRecord();
+            rec.syncUuid = state.matchUuid;
+            rec.clubId = getActiveClubId();
+            rec.teamAId = state.teamAId;
+            rec.teamAName = state.teamAName;
+            rec.teamBId = state.teamBId;
+            rec.teamBName = state.teamBName;
+            rec.rulesSnapshot = state.rulesProfile.serialize();
+            rec.lifecycleStatus = state.lifecycleStatus.name();
+            rec.currentInnings = state.currentInningsNumber;
+            rec.resultText = state.resultText;
+            rec.updatedAt = System.currentTimeMillis();
+            rec.isDeleted = false;
+            rec.remoteVersion = 0L;
+            enqueueOutboxInternal(db, SyncRecordModels.ENTITY_MATCH, state.matchUuid,
+                    SyncRecordModels.OP_UPSERT, rec.toJson().toString());
+        } catch (Exception e) {
+            Log.w("DatabaseHandler", "Failed to enqueue match session outbox", e);
+        }
     }
 
     /**
@@ -2388,6 +2506,138 @@ public class DatabaseHandler extends SQLiteOpenHelper {
             }
         }
         return state;
+    }
+
+    // =========================================================================
+    // v5 Multi-Tenant Officials, Commentary & Audit Persistence
+    // =========================================================================
+
+    public void saveUmpireDecisionEvent(UmpireDecisionEvent event) {
+        if (event == null) {
+            return;
+        }
+        SQLiteDatabase db = this.getWritableDatabase();
+        try {
+            ContentValues cv = new ContentValues();
+            cv.put("DECISION_ID", event.decisionId);
+            cv.put("MATCH_UUID", event.matchUuid);
+            cv.put(COLUMN_CLUB_ID, event.clubId == null ? getActiveClubId() : event.clubId);
+            cv.put("UMPIRE_UID", event.umpireUid);
+            cv.put("UMPIRE_NAME", event.umpireName);
+            cv.put("LINKED_EVENT_UUID", event.linkedDeliveryEventUuid);
+            cv.put("DECISION_TYPE", event.decisionType);
+            cv.put("OBSERVATION_NOTE", event.observationNote);
+            cv.put("CREATED_AT", event.timestamp);
+            db.insertWithOnConflict(TABLE_MATCH_OFFICIAL_EVENTS, null, cv, SQLiteDatabase.CONFLICT_REPLACE);
+        } finally {
+            db.close();
+        }
+    }
+
+    public List<UmpireDecisionEvent> getUmpireDecisionsForMatch(String matchUuid) {
+        List<UmpireDecisionEvent> list = new ArrayList<>();
+        if (matchUuid == null || matchUuid.isEmpty()) {
+            return list;
+        }
+        SQLiteDatabase db = this.getReadableDatabase();
+        try (Cursor c = db.query(TABLE_MATCH_OFFICIAL_EVENTS, null,
+                "MATCH_UUID = ?", new String[]{matchUuid}, null, null, "CREATED_AT ASC")) {
+            while (c.moveToNext()) {
+                UmpireDecisionEvent ev = new UmpireDecisionEvent(
+                        c.getString(c.getColumnIndexOrThrow("MATCH_UUID")),
+                        c.getString(c.getColumnIndexOrThrow(COLUMN_CLUB_ID)),
+                        c.getString(c.getColumnIndexOrThrow("UMPIRE_UID")),
+                        c.getString(c.getColumnIndexOrThrow("UMPIRE_NAME")),
+                        c.getString(c.getColumnIndexOrThrow("LINKED_EVENT_UUID")),
+                        c.getString(c.getColumnIndexOrThrow("DECISION_TYPE")),
+                        c.getString(c.getColumnIndexOrThrow("OBSERVATION_NOTE")));
+                ev.decisionId = c.getString(c.getColumnIndexOrThrow("DECISION_ID"));
+                ev.timestamp = c.getLong(c.getColumnIndexOrThrow("CREATED_AT"));
+                list.add(ev);
+            }
+        }
+        return list;
+    }
+
+    public void saveCommentaryEntry(CommentaryEntry entry) {
+        if (entry == null) {
+            return;
+        }
+        SQLiteDatabase db = this.getWritableDatabase();
+        try {
+            ContentValues cv = new ContentValues();
+            cv.put("COMMENTARY_ID", entry.commentaryId);
+            cv.put("MATCH_UUID", entry.matchUuid);
+            cv.put(COLUMN_CLUB_ID, entry.clubId == null ? getActiveClubId() : entry.clubId);
+            cv.put("LINKED_EVENT_UUID", entry.linkedEventUuid);
+            cv.put("OVER_BALL_LABEL", entry.overBallLabel);
+            cv.put("COMMENTARY_TEXT", entry.text);
+            cv.put("SOURCE", entry.source.name());
+            cv.put("APPROVAL_STATE", entry.approvalState.name());
+            cv.put("AUTHOR_UID", entry.authorUid);
+            cv.put("STYLE_TAG", entry.styleTag);
+            cv.put("CREATED_AT", entry.timestamp);
+            db.insertWithOnConflict(TABLE_MATCH_COMMENTARY, null, cv, SQLiteDatabase.CONFLICT_REPLACE);
+        } finally {
+            db.close();
+        }
+    }
+
+    public List<CommentaryEntry> getCommentaryForMatch(String matchUuid) {
+        List<CommentaryEntry> list = new ArrayList<>();
+        if (matchUuid == null || matchUuid.isEmpty()) {
+            return list;
+        }
+        SQLiteDatabase db = this.getReadableDatabase();
+        try (Cursor c = db.query(TABLE_MATCH_COMMENTARY, null,
+                "MATCH_UUID = ?", new String[]{matchUuid}, null, null, "CREATED_AT DESC")) {
+            while (c.moveToNext()) {
+                CommentarySource src = CommentarySource.HUMAN;
+                try {
+                    src = CommentarySource.valueOf(c.getString(c.getColumnIndexOrThrow("SOURCE")));
+                } catch (Exception ignored) {
+                }
+                CommentaryEntry e = new CommentaryEntry(
+                        c.getString(c.getColumnIndexOrThrow("MATCH_UUID")),
+                        c.getString(c.getColumnIndexOrThrow(COLUMN_CLUB_ID)),
+                        c.getString(c.getColumnIndexOrThrow("LINKED_EVENT_UUID")),
+                        c.getString(c.getColumnIndexOrThrow("OVER_BALL_LABEL")),
+                        c.getString(c.getColumnIndexOrThrow("COMMENTARY_TEXT")),
+                        src,
+                        c.getString(c.getColumnIndexOrThrow("AUTHOR_UID")),
+                        c.getString(c.getColumnIndexOrThrow("STYLE_TAG")));
+                e.commentaryId = c.getString(c.getColumnIndexOrThrow("COMMENTARY_ID"));
+                try {
+                    e.approvalState = CommentaryApprovalState.valueOf(
+                            c.getString(c.getColumnIndexOrThrow("APPROVAL_STATE")));
+                } catch (Exception ignored) {
+                }
+                e.timestamp = c.getLong(c.getColumnIndexOrThrow("CREATED_AT"));
+                list.add(e);
+            }
+        }
+        return list;
+    }
+
+    public void appendLocalAuditLog(AuditLogEntry entry) {
+        if (entry == null) {
+            return;
+        }
+        SQLiteDatabase db = this.getWritableDatabase();
+        try {
+            ContentValues cv = new ContentValues();
+            cv.put("LOG_ID", entry.logId);
+            cv.put("ACTOR_UID", entry.actorUid);
+            cv.put("SCOPE", entry.scope);
+            cv.put("ACTION", entry.action);
+            cv.put("RESOURCE_ID", entry.resourceId);
+            cv.put("DETAIL", entry.detail);
+            cv.put("OUTCOME", entry.outcome);
+            cv.put("CREATED_AT", entry.timestamp);
+            db.insertWithOnConflict(TABLE_PLATFORM_AUDIT_LOGS, null, cv, SQLiteDatabase.CONFLICT_IGNORE);
+        } finally {
+            db.close();
+        }
     }
 }
 

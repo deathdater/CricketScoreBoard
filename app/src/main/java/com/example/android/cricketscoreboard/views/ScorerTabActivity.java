@@ -29,6 +29,8 @@ import androidx.viewpager2.widget.ViewPager2;
 import com.example.android.cricketscoreboard.DatabaseHandler;
 import com.example.android.cricketscoreboard.R;
 import com.example.android.cricketscoreboard.UiSettingsDialog;
+import com.example.android.cricketscoreboard.ai.OfflineAiCommentaryEngine;
+import com.example.android.cricketscoreboard.platform.PlatformModels.CommentaryEntry;
 import com.example.android.cricketscoreboard.scoring.CricketAnalyticsCalculator;
 import com.example.android.cricketscoreboard.scoring.CricketRulesProfile;
 import com.example.android.cricketscoreboard.scoring.DeliveryEvent;
@@ -342,6 +344,26 @@ public class ScorerTabActivity extends AppCompatActivity {
             actionRow.addView(shareBtn);
 
             if (section == 4) {
+                Button aiBtn = new Button(requireContext());
+                aiBtn.setText("Offline AI Comm");
+                aiBtn.setOnClickListener(v -> {
+                    if (getActivity() instanceof ScorerTabActivity) {
+                        ScorerTabActivity host = (ScorerTabActivity) getActivity();
+                        MatchState current = host.getOrLoadMatchState();
+                        OfflineAiCommentaryEngine aiEngine = new OfflineAiCommentaryEngine();
+                        List<CommentaryEntry> entries = aiEngine.generateBatchForQueuedEvents(
+                                "club_local", current, current.appliedEvents);
+                        for (CommentaryEntry entry : entries) {
+                            host.getDbHandler().saveCommentaryEntry(entry);
+                        }
+                        updateReportText(section);
+                        Snackbar.make(scrollView,
+                                "Generated " + entries.size() + " offline AI commentary lines",
+                                Snackbar.LENGTH_SHORT).show();
+                    }
+                });
+                actionRow.addView(aiBtn);
+
                 Button confirmBtn = new Button(requireContext());
                 confirmBtn.setText("Confirm Official Result");
                 confirmBtn.setOnClickListener(v -> {
@@ -390,6 +412,17 @@ public class ScorerTabActivity extends AppCompatActivity {
                     sb.append("  • ").append(note).append("\n");
                 }
                 sb.append("\nRECENT BALL-BY-BALL COMMENTARY:\n");
+                List<CommentaryEntry> savedAi = host.getDbHandler().getCommentaryForMatch(state.matchUuid);
+                if (!savedAi.isEmpty()) {
+                    sb.append("  [Offline AI & Moderated Commentary]\n");
+                    int count = Math.min(10, savedAi.size());
+                    for (int i = 0; i < count; i++) {
+                        CommentaryEntry ce = savedAi.get(i);
+                        sb.append("  [").append(ce.source).append("] ")
+                                .append(ce.overBallLabel).append(" ").append(ce.text).append("\n");
+                    }
+                    sb.append("\n");
+                }
                 InningsScorecard inn = state.getCurrentInnings();
                 if (inn.commentaryLog.isEmpty()) {
                     sb.append("  No balls bowled yet in Innings ").append(inn.inningsNumber).append(".\n");

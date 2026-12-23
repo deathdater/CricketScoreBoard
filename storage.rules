@@ -1,0 +1,41 @@
+rules_version = '2';
+service firebase.storage {
+  match /b/{bucket}/o {
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isSuperAdmin() {
+      return isSignedIn() && request.auth.token.superAdmin == true;
+    }
+
+    // Club branding, team logos, and public assets (scoped to clubId)
+    match /clubs/{clubId}/assets/{allPaths=**} {
+      allow read: if isSignedIn();
+      allow write: if isSignedIn()
+        && request.resource.size < 5 * 1024 * 1024
+        && request.resource.contentType.matches('image/.*');
+    }
+
+    // Club encrypted/versioned backup snapshots — strictly server-side Admin SDK only
+    match /clubs/{clubId}/backups/{backupFile} {
+      allow read, write: if false;
+    }
+
+    // User profile avatars
+    match /users/{uid}/avatar/{fileName} {
+      allow read: if isSignedIn();
+      allow write: if isSignedIn()
+        && request.auth.uid == uid
+        && request.resource.size < 2 * 1024 * 1024
+        && request.resource.contentType.matches('image/.*');
+    }
+
+    // Supporting documents for ClubAdmin applications (private to applicant & SuperAdmin)
+    match /clubApplications/{appId}/{fileName} {
+      allow read: if isSuperAdmin();
+      allow write: if isSignedIn() && request.resource.size < 10 * 1024 * 1024;
+    }
+  }
+}
