@@ -10,6 +10,8 @@ import android.view.View;
 import android.widget.ArrayAdapter;
 import android.widget.Button;
 import android.widget.CheckBox;
+import android.widget.EditText;
+import android.widget.LinearLayout;
 import android.widget.RadioButton;
 import android.widget.RadioGroup;
 import android.widget.Spinner;
@@ -260,6 +262,160 @@ public class ScorerPadActivity extends AppCompatActivity
         if (shareBtn != null) {
             shareBtn.setOnClickListener(v -> shareLiveScorecard());
         }
+
+        if (matchStatusSummaryText != null) {
+            matchStatusSummaryText.setOnClickListener(v -> showMatchLifecycleActionsDialog());
+        }
+    }
+
+    /**
+     * Opens the Match Lifecycle &amp; Auditable Correction console (Interrupt, Resume with
+     * Reduced Overs/Revised Target, Declare Innings, Abandon, or Audit-Correct Last Delivery).
+     */
+    public void showMatchLifecycleActionsDialog() {
+        String[] actions = new String[]{
+                "Interrupt Match (Rain / Bad Light)",
+                "Resume Match (Optional Reduced Overs / Revised Target)",
+                "Declare Current Innings (Test / Multi-Day)",
+                "Abandon Match / No Result",
+                "Auditable Correction: Edit Last Delivery Runs"
+        };
+        new AlertDialog.Builder(this)
+                .setTitle("Match Lifecycle (" + matchState.lifecycleStage + ")")
+                .setItems(actions, (dialog, which) -> {
+                    try {
+                        if (which == 0) {
+                            CricketScoringEngine.interruptMatch(matchState, "Rain / Weather Delay");
+                            dbHandler.saveMatchSessionHeader(matchState, 0);
+                            renderMatchState();
+                            Snackbar.make(findViewById(R.id.activity_scorer_pad),
+                                    "Match interrupted — scoring paused", Snackbar.LENGTH_SHORT).show();
+                        } else if (which == 1) {
+                            showResumeRevisedDialog();
+                        } else if (which == 2) {
+                            CricketScoringEngine.declareInnings(matchState, "scorer");
+                            dbHandler.saveMatchSessionHeader(matchState, 0);
+                            renderMatchState();
+                            Snackbar.make(findViewById(R.id.activity_scorer_pad),
+                                    "Innings declared closed", Snackbar.LENGTH_SHORT).show();
+                        } else if (which == 3) {
+                            if (matchState.lifecycleStage == com.example.android.cricketscoreboard.scoring.MatchLifecycleStateMachine.LifecycleStage.IN_PROGRESS) {
+                                CricketScoringEngine.interruptMatch(matchState, "Abandoned");
+                            }
+                            CricketScoringEngine.abandonMatch(matchState, "Match Abandoned");
+                            dbHandler.saveMatchSessionHeader(matchState, 0);
+                            renderMatchState();
+                        } else if (which == 4) {
+                            showAuditableCorrectionDialog();
+                        }
+                    } catch (Exception ex) {
+                        Snackbar.make(findViewById(R.id.activity_scorer_pad),
+                                ex.getMessage() != null ? ex.getMessage() : "Action not allowed in current stage",
+                                Snackbar.LENGTH_LONG).show();
+                    }
+                })
+                .setNegativeButton("Close", null)
+                .show();
+    }
+
+    private void showResumeRevisedDialog() {
+        LinearLayout form = new LinearLayout(this);
+        form.setOrientation(LinearLayout.VERTICAL);
+        int pad = (int) (16 * getResources().getDisplayMetrics().density);
+        form.setPadding(pad, pad, pad, 0);
+
+        EditText oversInput = new EditText(this);
+        oversInput.setHint("Revised Max Overs (0 = keep current)");
+        oversInput.setInputType(android.text.InputType.TYPE_CLASS_NUMBER);
+        form.addView(oversInput);
+
+        EditText targetInput = new EditText(this);
+        targetInput.setHint("Authorized Revised Target (0 = unchanged)");
+        targetInput.setInputType(android.text.InputType.TYPE_CLASS_NUMBER);
+        form.addView(targetInput);
+
+        new AlertDialog.Builder(this)
+                .setTitle("Resume Match")
+                .setView(form)
+                .setPositiveButton("Resume", (d, w) -> {
+                    int revOvers = 0;
+                    int revTarget = 0;
+                    try {
+                        revOvers = Integer.parseInt(oversInput.getText().toString().trim());
+                    } catch (Exception ignored) {
+                    }
+                    try {
+                        revTarget = Integer.parseInt(targetInput.getText().toString().trim());
+                    } catch (Exception ignored) {
+                    }
+                    try {
+                        CricketScoringEngine.resumeWithRevisedConditions(matchState, revOvers, revTarget);
+                        dbHandler.saveMatchSessionHeader(matchState, 0);
+                        renderMatchState();
+                    } catch (Exception ex) {
+                        Snackbar.make(findViewById(R.id.activity_scorer_pad),
+                                ex.getMessage(), Snackbar.LENGTH_LONG).show();
+                    }
+                })
+                .setNegativeButton("Cancel", null)
+                .show();
+    }
+
+    private void showAuditableCorrectionDialog() {
+        if (matchState.appliedEvents.isEmpty()) {
+            Snackbar.make(findViewById(R.id.activity_scorer_pad),
+                    "No delivery recorded yet to correct", Snackbar.LENGTH_SHORT).show();
+            return;
+        }
+        DeliveryEvent last = matchState.appliedEvents.get(matchState.appliedEvents.size() - 1);
+        LinearLayout form = new LinearLayout(this);
+        form.setOrientation(LinearLayout.VERTICAL);
+        int pad = (int) (16 * getResources().getDisplayMetrics().density);
+        form.setPadding(pad, pad, pad, 0);
+
+        EditText runsInput = new EditText(this);
+        runsInput.setHint("Corrected Runs Off Bat (0-6)");
+        runsInput.setInputType(android.text.InputType.TYPE_CLASS_NUMBER);
+        runsInput.setText(String.valueOf(last.runsOffBat));
+        form.addView(runsInput);
+
+        EditText reasonInput = new EditText(this);
+        reasonInput.setHint("Audit Reason (e.g., Umpire signalled boundary)");
+        form.addView(reasonInput);
+
+        new AlertDialog.Builder(this)
+                .setTitle("Auditable Delivery Correction")
+                .setView(form)
+                .setPositiveButton("Apply Correction", (d, w) -> {
+                    int newRuns = last.runsOffBat;
+                    try {
+                        newRuns = Integer.parseInt(runsInput.getText().toString().trim());
+                    } catch (Exception ignored) {
+                    }
+                    String reason = reasonInput.getText().toString().trim();
+                    DeliveryEvent corrected = new DeliveryEvent.Builder()
+                            .setMatchUuid(last.matchUuid)
+                            .setInningsNumber(last.inningsNumber)
+                            .setSequenceNumber(last.sequenceNumber)
+                            .setStriker(last.strikerId, last.strikerName)
+                            .setNonStriker(last.nonStrikerId, last.nonStrikerName)
+                            .setBowler(last.bowlerId, last.bowlerName)
+                            .setRunsOffBat(Math.max(0, Math.min(6, newRuns)))
+                            .setExtraType(last.extraType)
+                            .setExtraRuns(last.extraRuns)
+                            .build();
+                    matchState = CricketScoringEngine.correctDeliveryEvent(
+                            matchState, last.eventUuid, corrected, "scorer",
+                            reason.isEmpty() ? "Scorer UI correction" : reason);
+                    dbHandler.undoLastMatchDelivery(matchState.matchUuid);
+                    dbHandler.recordMatchDelivery(
+                            CricketScoringEngine.undoLastDelivery(matchState), corrected);
+                    renderMatchState();
+                    Snackbar.make(findViewById(R.id.activity_scorer_pad),
+                            "Delivery corrected with audit record", Snackbar.LENGTH_SHORT).show();
+                })
+                .setNegativeButton("Cancel", null)
+                .show();
     }
 
     private void showRulesProfileDialog() {

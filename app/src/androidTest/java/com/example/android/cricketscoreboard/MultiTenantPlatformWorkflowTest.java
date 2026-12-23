@@ -129,6 +129,10 @@ public class MultiTenantPlatformWorkflowTest {
                 primaryBtn.performClick();
                 secondaryBtn.performClick();
                 assertTrue(output.getText().toString().contains("FRANCHISE STANDINGS"));
+
+                // 5: Tournament & Fixtures Manager — verify generated fixtures & conflict checks
+                activity.selectWorkspace(5);
+                assertTrue(output.getText().toString().contains("GENERATED FIXTURES"));
             });
         }
 

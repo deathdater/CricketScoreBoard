@@ -1,5 +1,6 @@
 package com.example.android.cricketscoreboard.views;
 
+import android.content.Intent;
 import android.os.Bundle;
 import android.view.View;
 import android.widget.AdapterView;
@@ -37,7 +38,12 @@ import com.example.android.cricketscoreboard.platform.PlatformModels.MembershipR
 import com.example.android.cricketscoreboard.platform.PlatformModels.MembershipRequestStatus;
 import com.example.android.cricketscoreboard.platform.PlatformModels.UmpireDecisionEvent;
 import com.example.android.cricketscoreboard.platform.PlatformModels.UserProfile;
+import com.example.android.cricketscoreboard.scoring.CricketRulesProfile;
 import com.example.android.cricketscoreboard.scoring.MatchState;
+import com.example.android.cricketscoreboard.tournament.TournamentEngine;
+import com.example.android.cricketscoreboard.tournament.TournamentEngine.FixtureItem;
+import com.example.android.cricketscoreboard.tournament.TournamentEngine.TournamentConfig;
+import com.example.android.cricketscoreboard.tournament.TournamentEngine.TournamentStructure;
 
 import java.util.Arrays;
 import java.util.List;
@@ -61,7 +67,8 @@ public class PlatformHubActivity extends AppCompatActivity {
             "ClubAdmin — Club & Memberships",
             "Player & Officials — Club Discovery",
             "Offline AI Commentary Studio",
-            "Premier League Auction Console"
+            "Premier League Auction Console",
+            "Tournament & Fixtures Manager"
     };
 
     private Spinner workspaceSpinner;
@@ -75,6 +82,7 @@ public class PlatformHubActivity extends AppCompatActivity {
     private PlatformGovernanceService governance;
     private OfflineAiCommentaryEngine aiEngine;
     private AuctionSessionState auctionSession;
+    private TournamentConfig tournamentConfig;
 
     private String demoClubId = "";
     private String demoAppId = "";
@@ -153,6 +161,13 @@ public class PlatformHubActivity extends AppCompatActivity {
         CricketAuctionEngine.verifyPlayerForPool(auctionSession, "uid_owner_1", p1.playerEntryId);
         CricketAuctionEngine.setAuctionLive(auctionSession, "uid_owner_1");
         CricketAuctionEngine.nominatePlayer(auctionSession, "uid_owner_1", p1.playerEntryId, System.currentTimeMillis());
+
+        tournamentConfig = new TournamentConfig(
+                "Club Champions Trophy 2026",
+                TournamentStructure.ROUND_ROBIN,
+                CricketRulesProfile.createStandardT20());
+        tournamentConfig.teams.addAll(Arrays.asList("Metro Titans", "Deccan Royals", "Coastal XI", "Strikers CC"));
+        TournamentEngine.generateFixtures(tournamentConfig, "Central Club Ground");
     }
 
     private void bindViews() {
@@ -200,10 +215,37 @@ public class PlatformHubActivity extends AppCompatActivity {
                 renderAiCommentaryWorkspace();
                 break;
             case 4:
-            default:
                 renderAuctionWorkspace();
                 break;
+            case 5:
+            default:
+                renderTournamentWorkspace();
+                break;
         }
+    }
+
+    private void renderTournamentWorkspace() {
+        sectionHeaderText.setText("Tournament & League Fixtures Manager");
+        primaryActionBtn.setText("Open Match Wizard");
+        secondaryActionBtn.setText("Open Rules Studio");
+
+        List<String> validationErrors = TournamentEngine.validateFixtures(tournamentConfig.fixtures);
+        StringBuilder sb = new StringBuilder();
+        sb.append("TOURNAMENT: ").append(tournamentConfig.name).append("\n");
+        sb.append("Structure: ").append(tournamentConfig.structure)
+                .append("  •  Ruleset: ").append(tournamentConfig.ruleset.profileName).append("\n");
+        sb.append("Fixture Validation: ").append(validationErrors.isEmpty() ? "PASS (0 conflicts)" : validationErrors.size() + " issues").append("\n\n");
+        sb.append("GENERATED FIXTURES (").append(tournamentConfig.fixtures.size()).append("):\n");
+        for (FixtureItem f : tournamentConfig.fixtures) {
+            sb.append(String.format(Locale.US, "• Rd %d (%s): %s vs %s @ %s\n",
+                    f.roundNumber, f.scheduledDate, f.teamA, f.teamB, f.venue));
+        }
+        outputText.setText(sb.toString());
+
+        primaryActionBtn.setOnClickListener(v ->
+                startActivity(new Intent(this, MatchSetupWizardActivity.class)));
+        secondaryActionBtn.setOnClickListener(v ->
+                startActivity(new Intent(this, RulesConfigurationActivity.class)));
     }
 
     private void renderSuperAdminWorkspace() {
