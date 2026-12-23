@@ -1,5 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <ScrollView xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
     android:background="@color/Color_Background"
@@ -9,37 +10,41 @@
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:orientation="vertical"
-        android:padding="16dp">
+        android:padding="18dp">
 
         <TextView
             android:id="@+id/platform_hub_title"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:text="Global Cricket Platform Hub"
-            android:textAppearance="@style/TextAppearance.Cricket.ScreenTitle" />
+            android:fontFamily="sans-serif-medium"
+            android:letterSpacing="-0.02"
+            android:text="Club Discovery &amp; Governance"
+            android:textColor="@color/colorTextPrimary"
+            android:textSize="26sp"
+            android:textStyle="bold" />
 
         <TextView
             android:id="@+id/platform_hub_subtitle"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginTop="4dp"
-            android:text="Multi-Tenant Governance • Role Onboarding • Offline AI Commentary • Auctions"
+            android:text="Multi-Tenant Governance • Club Discovery • Roles &amp; Audit"
             android:textColor="@color/colorTextSecondary"
             android:textSize="13sp" />
 
-        <!-- Role Workspace Selector -->
+        <!-- Role Workspace Selector Card -->
         <LinearLayout
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginTop="14dp"
-            android:background="@drawable/rectangle"
+            android:layout_marginTop="16dp"
+            android:background="@drawable/bg_grouped_surface"
             android:orientation="vertical"
-            android:padding="12dp">
+            android:padding="16dp">
 
             <TextView
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:text="Select Role / Module Workspace"
+                android:text="ACTIVE WORKSPACE"
                 android:textAppearance="@style/TextAppearance.Cricket.SectionTitle" />
 
             <Spinner
@@ -52,7 +57,7 @@
             <LinearLayout
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:layout_marginTop="10dp"
+                android:layout_marginTop="12dp"
                 android:orientation="horizontal">
 
                 <Button
@@ -60,10 +65,11 @@
                     style="@style/Widget.Cricket.PrimaryButton"
                     android:layout_width="0dp"
                     android:layout_height="wrap_content"
-                    android:layout_marginEnd="6dp"
+                    android:layout_marginEnd="8dp"
                     android:layout_weight="1"
                     android:minHeight="48dp"
-                    android:text="Run Action" />
+                    android:text="Run Action"
+                    app:backgroundTint="?attr/colorPrimary" />
 
                 <Button
                     android:id="@+id/btn_secondary_workspace_action"
@@ -76,14 +82,103 @@
             </LinearLayout>
         </LinearLayout>
 
-        <!-- Live Workspace Output Panel -->
+        <!-- ClubAdmin Active Club Selector (visible on ClubAdmin workspace) -->
+        <LinearLayout
+            android:id="@+id/club_admin_selector_panel"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="14dp"
+            android:background="@drawable/bg_grouped_surface"
+            android:orientation="vertical"
+            android:padding="16dp"
+            android:visibility="gone">
+
+            <TextView
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="MANAGED CLUB"
+                android:textAppearance="@style/TextAppearance.Cricket.SectionTitle" />
+
+            <Spinner
+                android:id="@+id/spinner_managed_club"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="6dp"
+                android:minHeight="46dp" />
+        </LinearLayout>
+
+        <!-- Live Club Discovery Search & Filter Bar (visible on Discovery workspace) -->
+        <LinearLayout
+            android:id="@+id/discovery_filter_panel"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="14dp"
+            android:background="@drawable/bg_grouped_surface"
+            android:orientation="vertical"
+            android:padding="16dp"
+            android:visibility="gone">
+
+            <TextView
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="SEARCH &amp; FILTER CLUBS"
+                android:textAppearance="@style/TextAppearance.Cricket.SectionTitle" />
+
+            <EditText
+                android:id="@+id/discovery_search_input"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="10dp"
+                android:background="@drawable/rectangle"
+                android:hint="Search by club name, city, or locality"
+                android:inputType="text"
+                android:minHeight="46dp"
+                android:paddingLeft="14dp"
+                android:paddingRight="14dp"
+                android:textColor="@color/colorTextPrimary"
+                android:textColorHint="@color/colorTextMuted"
+                android:textSize="14sp" />
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="10dp"
+                android:orientation="horizontal">
+
+                <Spinner
+                    android:id="@+id/discovery_country_spinner"
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_marginEnd="6dp"
+                    android:layout_weight="1"
+                    android:minHeight="44dp" />
+
+                <Spinner
+                    android:id="@+id/discovery_format_spinner"
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_marginStart="6dp"
+                    android:layout_weight="1"
+                    android:minHeight="44dp" />
+            </LinearLayout>
+        </LinearLayout>
+
+        <!-- Dynamic Interactive Governance & Discovery Cards -->
+        <LinearLayout
+            android:id="@+id/workspace_interactive_container"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="14dp"
+            android:orientation="vertical" />
+
+        <!-- Live Workspace Summary & Audit Panel -->
         <LinearLayout
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginTop="14dp"
-            android:background="@drawable/rectangle"
+            android:background="@drawable/bg_grouped_surface"
             android:orientation="vertical"
-            android:padding="12dp">
+            android:padding="16dp">
 
             <TextView
                 android:id="@+id/workspace_section_header"
@@ -98,8 +193,9 @@
                 android:layout_height="wrap_content"
                 android:layout_marginTop="8dp"
                 android:fontFamily="monospace"
-                android:textColor="@color/colorTextPrimary"
-                android:textSize="13sp" />
+                android:lineSpacingExtra="2dp"
+                android:textColor="@color/colorTextSecondary"
+                android:textSize="12sp" />
         </LinearLayout>
 
     </LinearLayout>

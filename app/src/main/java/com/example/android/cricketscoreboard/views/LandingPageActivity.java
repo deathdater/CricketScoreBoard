@@ -82,7 +82,17 @@ public class LandingPageActivity extends AppCompatActivity {
 
         View platformHubBtn = findViewById(R.id.btn_open_platform_hub);
         if (platformHubBtn != null) {
-            platformHubBtn.setOnClickListener(v -> openPlatformWorkspace(0));
+            platformHubBtn.setOnClickListener(v -> {
+                String activeRole = getSharedPreferences(RoleOnboardingActivity.PREFS_ONBOARDING, MODE_PRIVATE)
+                        .getString(RoleOnboardingActivity.KEY_ACTIVE_ROLE, "PLAYER");
+                int targetWorkspace = 2; // Player & Officials Club Discovery
+                if ("SUPER_ADMIN".equals(activeRole)) {
+                    targetWorkspace = 0;
+                } else if ("CLUB_ADMIN".equals(activeRole)) {
+                    targetWorkspace = 1;
+                }
+                openPlatformWorkspace(targetWorkspace);
+            });
         }
 
         View aiCommBtn = findViewById(R.id.btn_open_ai_commentary);

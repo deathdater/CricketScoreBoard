@@ -429,6 +429,203 @@ public final class PlatformGovernanceService {
         return metrics;
     }
 
+    public List<ClubProfile> getAllClubs() {
+        return new ArrayList<>(clubsById.values());
+    }
+
+    public ClubProfile getClubById(String clubId) {
+        return clubsById.get(clubId);
+    }
+
+    /**
+     * Discovers active clubs using optional free-text query (name/city/locality/state/country/formats)
+     * combined with structured {@link ClubDiscoveryFilter} criteria.
+     */
+    public List<ClubProfile> discoverClubsWithQuery(String query, ClubDiscoveryFilter filter) {
+        List<ClubProfile> base = discoverClubs(filter);
+        if (query == null || query.trim().isEmpty()) {
+            return base;
+        }
+        String needle = query.trim().toLowerCase(Locale.ROOT);
+        List<ClubProfile> filtered = new ArrayList<>();
+        for (ClubProfile c : base) {
+            if (containsIgnoreCase(c.clubName, needle)
+                    || containsIgnoreCase(c.city, needle)
+                    || containsIgnoreCase(c.locality, needle)
+                    || containsIgnoreCase(c.state, needle)
+                    || containsIgnoreCase(c.country, needle)
+                    || containsIgnoreCase(c.supportedFormatsCsv, needle)) {
+                filtered.add(c);
+            }
+        }
+        return filtered;
+    }
+
+    /**
+     * Lists all active members of a club.
+     */
+    public List<ClubMembership> getClubMembers(String actorUid, String clubId) {
+        if (!hasPermission(actorUid, clubId, ClubRole.CLUB_ADMIN)) {
+            throw new SecurityException("ClubAdmin or SuperAdmin required to list club members.");
+        }
+        Map<String, ClubMembership> map = membershipsByClub.get(clubId);
+        if (map == null) {
+            return Collections.emptyList();
+        }
+        List<ClubMembership> active = new ArrayList<>();
+        for (ClubMembership m : map.values()) {
+            if (m.active) {
+                active.add(m);
+            }
+        }
+        return active;
+    }
+
+    /**
+     * Revokes a member's active membership in a club (owner cannot be self-revoked).
+     */
+    public void revokeClubMembership(String actorUid, String clubId, String targetUid) {
+        if (!hasPermission(actorUid, clubId, ClubRole.CLUB_ADMIN)) {
+            throw new SecurityException("ClubAdmin or SuperAdmin required to revoke membership.");
+        }
+        ClubProfile club = clubsById.get(clubId);
+        if (club != null && club.ownerUid != null && club.ownerUid.equals(targetUid)) {
+            throw new IllegalStateException("Club owner cannot be removed from their own club.");
+        }
+        Map<String, ClubMembership> map = membershipsByClub.get(clubId);
+        if (map != null && map.containsKey(targetUid)) {
+            ClubMembership m = map.get(targetUid);
+            if (m != null) {
+                m.active = false;
+                m.updatedAt = System.currentTimeMillis();
+                recordAudit(actorUid, "CLUB:" + clubId, "MEMBERSHIP_REVOKED", targetUid,
+                        "Removed from club", "SUCCESS");
+            }
+        }
+    }
+
+    /**
+     * Allows an applicant to withdraw their own pending or info-required membership request.
+     */
+    public void withdrawMembershipRequest(String applicantUid, String clubId, String requestId) {
+        List<MembershipRequest> list = membershipRequestsByClub.getOrDefault(clubId, Collections.emptyList());
+        for (MembershipRequest r : list) {
+            if (r.requestId.equals(requestId)) {
+                if (applicantUid == null || !applicantUid.equals(r.applicantUid)) {
+                    throw new SecurityException("Only the applicant may withdraw their membership request.");
+                }
+                if (r.status == MembershipRequestStatus.APPROVED) {
+                    throw new IllegalStateException("Cannot withdraw an already approved request.");
+                }
+                r.status = MembershipRequestStatus.WITHDRAWN;
+                r.updatedAt = System.currentTimeMillis();
+                recordAudit(applicantUid, "CLUB:" + clubId, "MEMBERSHIP_WITHDRAWN", requestId, "", "SUCCESS");
+                return;
+            }
+        }
+        throw new IllegalArgumentException("Membership request not found: " + requestId);
+    }
+
+    /**
+     * Returns all membership requests submitted by {@code applicantUid} across all clubs.
+     */
+    public List<MembershipRequest> getMembershipRequestsForUser(String applicantUid) {
+        List<MembershipRequest> result = new ArrayList<>();
+        if (applicantUid == null || applicantUid.isEmpty()) {
+            return result;
+        }
+        for (List<MembershipRequest> list : membershipRequestsByClub.values()) {
+            for (MembershipRequest r : list) {
+                if (applicantUid.equals(r.applicantUid)) {
+                    result.add(r);
+                }
+            }
+        }
+        return result;
+    }
+
+    public int getActiveMemberCount(String clubId) {
+        Map<String, ClubMembership> map = membershipsByClub.get(clubId);
+        if (map == null) {
+            return 0;
+        }
+        int count = 0;
+        for (ClubMembership m : map.values()) {
+            if (m.active) count++;
+        }
+        return count;
+    }
+
+    public List<UserProfile> exportUsers() {
+        return new ArrayList<>(usersByUid.values());
+    }
+
+    public List<ClubApplication> exportClubApplications() {
+        return new ArrayList<>(clubApplications.values());
+    }
+
+    public List<ClubMembership> exportMemberships() {
+        List<ClubMembership> all = new ArrayList<>();
+        for (Map<String, ClubMembership> map : membershipsByClub.values()) {
+            all.addAll(map.values());
+        }
+        return all;
+    }
+
+    public List<MembershipRequest> exportMembershipRequests() {
+        List<MembershipRequest> all = new ArrayList<>();
+        for (List<MembershipRequest> list : membershipRequestsByClub.values()) {
+            all.addAll(list);
+        }
+        return all;
+    }
+
+    public List<AuditLogEntry> exportAuditLogs() {
+        return new ArrayList<>(auditLogs);
+    }
+
+    /**
+     * Restores persisted governance state (users, club applications, active/suspended clubs,
+     * club memberships, membership requests, and immutable audit logs) without mutating invariants.
+     */
+    public void restorePersistedState(
+            List<UserProfile> users,
+            List<ClubApplication> apps,
+            List<ClubProfile> clubs,
+            List<ClubMembership> memberships,
+            List<MembershipRequest> requests,
+            List<AuditLogEntry> logs) {
+        if (users != null) {
+            for (UserProfile u : users) {
+                usersByUid.put(u.uid, u);
+            }
+        }
+        if (apps != null) {
+            for (ClubApplication a : apps) {
+                clubApplications.put(a.applicationId, a);
+            }
+        }
+        if (clubs != null) {
+            for (ClubProfile c : clubs) {
+                clubsById.put(c.clubId, c);
+            }
+        }
+        if (memberships != null) {
+            for (ClubMembership m : memberships) {
+                membershipsByClub.computeIfAbsent(m.clubId, k -> new LinkedHashMap<>()).put(m.uid, m);
+            }
+        }
+        if (requests != null) {
+            for (MembershipRequest r : requests) {
+                membershipRequestsByClub.computeIfAbsent(r.clubId, k -> new ArrayList<>()).add(r);
+            }
+        }
+        if (logs != null) {
+            auditLogs.clear();
+            auditLogs.addAll(logs);
+        }
+    }
+
     private void recordAudit(String actorUid, String scope, String action, String resourceId, String detail, String outcome) {
         auditLogs.add(new AuditLogEntry(actorUid, scope, action, resourceId, detail, outcome));
     }

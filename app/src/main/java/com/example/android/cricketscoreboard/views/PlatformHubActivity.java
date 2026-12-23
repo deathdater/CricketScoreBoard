@@ -1,11 +1,16 @@
 package com.example.android.cricketscoreboard.views;
 
 import android.content.Intent;
+import android.content.SharedPreferences;
 import android.os.Bundle;
+import android.text.Editable;
+import android.text.TextWatcher;
+import android.view.Gravity;
 import android.view.View;
 import android.widget.AdapterView;
 import android.widget.ArrayAdapter;
 import android.widget.Button;
+import android.widget.CheckBox;
 import android.widget.EditText;
 import android.widget.LinearLayout;
 import android.widget.Spinner;
@@ -14,6 +19,7 @@ import android.widget.Toast;
 
 import androidx.appcompat.app.AlertDialog;
 import androidx.appcompat.app.AppCompatActivity;
+import androidx.core.content.ContextCompat;
 
 import com.example.android.cricketscoreboard.DatabaseHandler;
 import com.example.android.cricketscoreboard.R;
@@ -23,41 +29,49 @@ import com.example.android.cricketscoreboard.auction.AuctionModels.AuctionPlayer
 import com.example.android.cricketscoreboard.auction.AuctionModels.AuctionRulesConfig;
 import com.example.android.cricketscoreboard.auction.AuctionModels.AuctionSessionState;
 import com.example.android.cricketscoreboard.auction.AuctionModels.FranchiseState;
-import com.example.android.cricketscoreboard.auction.AuctionModels.LotStatus;
 import com.example.android.cricketscoreboard.auction.AuctionModels.PlayerAuctionRole;
 import com.example.android.cricketscoreboard.auction.CricketAuctionEngine;
 import com.example.android.cricketscoreboard.platform.FirebasePlatformClient;
+import com.example.android.cricketscoreboard.platform.GovernanceLocalStore;
 import com.example.android.cricketscoreboard.platform.PlatformGovernanceService;
+import com.example.android.cricketscoreboard.platform.PlatformModels.AuditLogEntry;
 import com.example.android.cricketscoreboard.platform.PlatformModels.ClubApplication;
 import com.example.android.cricketscoreboard.platform.PlatformModels.ClubApplicationStatus;
 import com.example.android.cricketscoreboard.platform.PlatformModels.ClubDiscoveryFilter;
+import com.example.android.cricketscoreboard.platform.PlatformModels.ClubLifecycleStatus;
+import com.example.android.cricketscoreboard.platform.PlatformModels.ClubMembership;
 import com.example.android.cricketscoreboard.platform.PlatformModels.ClubProfile;
 import com.example.android.cricketscoreboard.platform.PlatformModels.ClubRole;
 import com.example.android.cricketscoreboard.platform.PlatformModels.CommentaryEntry;
 import com.example.android.cricketscoreboard.platform.PlatformModels.MembershipRequest;
 import com.example.android.cricketscoreboard.platform.PlatformModels.MembershipRequestStatus;
 import com.example.android.cricketscoreboard.platform.PlatformModels.UmpireDecisionEvent;
-import com.example.android.cricketscoreboard.platform.PlatformModels.UserProfile;
 import com.example.android.cricketscoreboard.scoring.CricketRulesProfile;
 import com.example.android.cricketscoreboard.scoring.MatchState;
+import com.example.android.cricketscoreboard.sync.FirestoreRemoteStore;
 import com.example.android.cricketscoreboard.tournament.TournamentEngine;
 import com.example.android.cricketscoreboard.tournament.TournamentEngine.FixtureItem;
 import com.example.android.cricketscoreboard.tournament.TournamentEngine.TournamentConfig;
 import com.example.android.cricketscoreboard.tournament.TournamentEngine.TournamentStructure;
 
+import java.text.DateFormat;
+import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.Date;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 
 /**
- * Unified Multi-Tenant Role & Platform Hub providing distinct, role-aware workspaces for:
+ * Unified Multi-Tenant Club Discovery, Governance &amp; Platform Hub providing persistent,
+ * interactive role-aware workspaces for:
  * <ul>
- *   <li>SuperAdmin Global Governance Dashboard</li>
- *   <li>ClubAdmin Onboarding, Membership Approvals &amp; Configuration</li>
- *   <li>Player / Scorer / Umpire / Commentator Onboarding &amp; Club Discovery</li>
- *   <li>Offline AI Commentary Studio (Zero-network deterministic + pluggable LLM adapter)</li>
+ *   <li>SuperAdmin Global Governance Dashboard (Club Applications, Approvals, Suspensions, Audit Logs)</li>
+ *   <li>ClubAdmin Operations (Multi-Club Switcher, Club Config, Membership Approvals, Active Roster)</li>
+ *   <li>Player &amp; Officials Club Discovery (Live Search, Country/Format Filters, Apply to Join, My Requests)</li>
+ *   <li>Offline AI Commentary Studio</li>
  *   <li>Premier League-Style Live Auction &amp; Franchise Purse Console</li>
+ *   <li>Tournament &amp; Fixtures Manager</li>
  * </ul>
  */
 public class PlatformHubActivity extends AppCompatActivity {
@@ -73,77 +87,76 @@ public class PlatformHubActivity extends AppCompatActivity {
             "Tournament & Fixtures Manager"
     };
 
+    private static final String[] FILTER_COUNTRIES = new String[]{
+            "All Countries", "India", "United Kingdom", "Australia", "USA", "South Africa", "New Zealand"
+    };
+
+    private static final String[] FILTER_FORMATS = new String[]{
+            "All Formats", "T20", "ODI", "Test", "T10", "The Hundred"
+    };
+
+    private static final String[] RULESET_OPTIONS = new String[]{
+            "ICC_T20_STD", "ICC_ODI_STD", "MCC_TEST_STD", "THE_HUNDRED", "CLUB_T10_SOCIAL"
+    };
+
     private Spinner workspaceSpinner;
     private Button primaryActionBtn;
     private Button secondaryActionBtn;
     private TextView sectionHeaderText;
     private TextView outputText;
+    private LinearLayout interactiveContainer;
+    private View discoveryFilterPanel;
+    private EditText discoverySearchInput;
+    private Spinner discoveryCountrySpinner;
+    private Spinner discoveryFormatSpinner;
+    private View clubAdminSelectorPanel;
+    private Spinner managedClubSpinner;
 
     private DatabaseHandler dbHandler;
     private FirebasePlatformClient firebaseClient;
+    private GovernanceLocalStore governanceStore;
     private PlatformGovernanceService governance;
     private OfflineAiCommentaryEngine aiEngine;
     private AuctionSessionState auctionSession;
     private TournamentConfig tournamentConfig;
 
-    private String demoClubId = "";
-    private String demoAppId = "";
-    private String demoMemberReqId = "";
+    private String selectedClubId = "";
+    private final List<ClubProfile> managedClubsCache = new ArrayList<>();
+    private int currentWorkspacePosition = 0;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
         setContentView(R.layout.activity_platform_hub);
         if (getSupportActionBar() != null) {
-            getSupportActionBar().setTitle("Global Cricket Platform");
+            getSupportActionBar().setTitle("Club Discovery & Governance");
             getSupportActionBar().setDisplayHomeAsUpEnabled(true);
         }
 
         dbHandler = new DatabaseHandler(this);
         firebaseClient = new FirebasePlatformClient(this);
+        governanceStore = new GovernanceLocalStore(this);
         initServices();
         bindViews();
+
         TextView subtitle = findViewById(R.id.platform_hub_subtitle);
         if (subtitle != null) {
             subtitle.setText(firebaseClient.getConnectionStatusLabel());
         }
         int initialWorkspace = getIntent() != null
-                ? getIntent().getIntExtra(EXTRA_INITIAL_WORKSPACE, 0) : 0;
+                ? getIntent().getIntExtra(EXTRA_INITIAL_WORKSPACE, 2) : 2;
         if (initialWorkspace < 0 || initialWorkspace >= WORKSPACES.length) {
-            initialWorkspace = 0;
+            initialWorkspace = 2;
         }
         selectWorkspace(initialWorkspace);
     }
 
     private void initServices() {
-        governance = new PlatformGovernanceService("superadmin@cricketplatform.org");
-        governance.bootstrapSuperAdmin("uid_superadmin", "superadmin@cricketplatform.org", true);
-
-        UserProfile clubOwner = new UserProfile("uid_owner_1", "Club Owner", "owner@royalcc.org");
-        clubOwner.intendedPrimaryRole = ClubRole.CLUB_ADMIN.name();
-        governance.registerUser(clubOwner);
-
-        ClubApplication app = new ClubApplication("uid_owner_1", "Club Owner", "Royal Strikers Cricket Club");
-        app.country = "India";
-        app.state = "Karnataka";
-        app.city = "Bengaluru";
-        app.locality = "Indiranagar";
-        app.supportedFormatsCsv = "T20,ODI,T10";
-        governance.submitClubApplication(app);
-        demoAppId = app.applicationId;
-
-        ClubProfile approvedClub = governance.reviewClubApplication(
-                "uid_superadmin", app.applicationId, ClubApplicationStatus.APPROVED, "Verified ground & roster");
-        demoClubId = approvedClub.clubId;
-
-        UserProfile player = new UserProfile("uid_player_1", "Aarav Sharma", "aarav@players.org");
-        player.intendedPrimaryRole = ClubRole.PLAYER.name();
-        player.battingStyle = "Right-Hand Bat";
-        governance.registerUser(player);
-
-        MembershipRequest req = new MembershipRequest(demoClubId, "uid_player_1", "Aarav Sharma", ClubRole.PLAYER);
-        governance.submitMembershipRequest(req);
-        demoMemberReqId = req.requestId;
+        governance = governanceStore.loadOrInitialize();
+        List<ClubProfile> allClubs = governance.getAllClubs();
+        if (!allClubs.isEmpty()) {
+            selectedClubId = allClubs.get(0).clubId;
+        }
 
         aiEngine = new OfflineAiCommentaryEngine();
 
@@ -153,7 +166,7 @@ public class PlatformHubActivity extends AppCompatActivity {
         rules.minSquadSize = 2;
         rules.maxSquadSize = 5;
         rules.defaultMinBasePrice = 200L;
-        auctionSession = new AuctionSessionState(demoClubId, "Club Premier Auction", "Season 2026", rules);
+        auctionSession = new AuctionSessionState(selectedClubId, "Club Premier Auction", "Season 2026", rules);
 
         FranchiseState f1 = new FranchiseState("fr_titans", "Metro Titans", "MT", 5000L, 1);
         f1.managerUids.add("uid_mgr_1");
@@ -165,9 +178,9 @@ public class PlatformHubActivity extends AppCompatActivity {
         AuctionPlayerEntry p1 = new AuctionPlayerEntry(
                 "uid_player_1", "Aarav Sharma", PlayerAuctionRole.ALL_ROUNDER, "MARQUEE", 500L, false);
         CricketAuctionEngine.registerPlayerCandidate(auctionSession, p1);
-        CricketAuctionEngine.verifyPlayerForPool(auctionSession, "uid_owner_1", p1.playerEntryId);
-        CricketAuctionEngine.setAuctionLive(auctionSession, "uid_owner_1");
-        CricketAuctionEngine.nominatePlayer(auctionSession, "uid_owner_1", p1.playerEntryId, System.currentTimeMillis());
+        CricketAuctionEngine.verifyPlayerForPool(auctionSession, GovernanceLocalStore.DEFAULT_OWNER_UID, p1.playerEntryId);
+        CricketAuctionEngine.setAuctionLive(auctionSession, GovernanceLocalStore.DEFAULT_OWNER_UID);
+        CricketAuctionEngine.nominatePlayer(auctionSession, GovernanceLocalStore.DEFAULT_OWNER_UID, p1.playerEntryId, System.currentTimeMillis());
 
         tournamentConfig = new TournamentConfig(
                 "Club Champions Trophy 2026",
@@ -183,6 +196,13 @@ public class PlatformHubActivity extends AppCompatActivity {
         secondaryActionBtn = findViewById(R.id.btn_secondary_workspace_action);
         sectionHeaderText = findViewById(R.id.workspace_section_header);
         outputText = findViewById(R.id.workspace_output_text);
+        interactiveContainer = findViewById(R.id.workspace_interactive_container);
+        discoveryFilterPanel = findViewById(R.id.discovery_filter_panel);
+        discoverySearchInput = findViewById(R.id.discovery_search_input);
+        discoveryCountrySpinner = findViewById(R.id.discovery_country_spinner);
+        discoveryFormatSpinner = findViewById(R.id.discovery_format_spinner);
+        clubAdminSelectorPanel = findViewById(R.id.club_admin_selector_panel);
+        managedClubSpinner = findViewById(R.id.spinner_managed_club);
 
         ArrayAdapter<String> adapter = new ArrayAdapter<>(
                 this, android.R.layout.simple_spinner_item, Arrays.asList(WORKSPACES));
@@ -191,6 +211,7 @@ public class PlatformHubActivity extends AppCompatActivity {
         workspaceSpinner.setOnItemSelectedListener(new AdapterView.OnItemSelectedListener() {
             @Override
             public void onItemSelected(AdapterView<?> parent, View view, int position, long id) {
+                currentWorkspacePosition = position;
                 renderWorkspace(position);
             }
 
@@ -198,9 +219,52 @@ public class PlatformHubActivity extends AppCompatActivity {
             public void onNothingSelected(AdapterView<?> parent) {
             }
         });
+
+        ArrayAdapter<String> countryAdapter = new ArrayAdapter<>(
+                this, android.R.layout.simple_spinner_item, Arrays.asList(FILTER_COUNTRIES));
+        countryAdapter.setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item);
+        discoveryCountrySpinner.setAdapter(countryAdapter);
+
+        ArrayAdapter<String> formatAdapter = new ArrayAdapter<>(
+                this, android.R.layout.simple_spinner_item, Arrays.asList(FILTER_FORMATS));
+        formatAdapter.setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item);
+        discoveryFormatSpinner.setAdapter(formatAdapter);
+
+        AdapterView.OnItemSelectedListener filterListener = new AdapterView.OnItemSelectedListener() {
+            @Override
+            public void onItemSelected(AdapterView<?> parent, View view, int position, long id) {
+                if (currentWorkspacePosition == 2) {
+                    renderPlayerDiscoveryWorkspace();
+                }
+            }
+
+            @Override
+            public void onNothingSelected(AdapterView<?> parent) {
+            }
+        };
+        discoveryCountrySpinner.setOnItemSelectedListener(filterListener);
+        discoveryFormatSpinner.setOnItemSelectedListener(filterListener);
+
+        discoverySearchInput.addTextChangedListener(new TextWatcher() {
+            @Override
+            public void beforeTextChanged(CharSequence s, int start, int count, int after) {
+            }
+
+            @Override
+            public void onTextChanged(CharSequence s, int start, int before, int count) {
+                if (currentWorkspacePosition == 2) {
+                    renderPlayerDiscoveryWorkspace();
+                }
+            }
+
+            @Override
+            public void afterTextChanged(Editable s) {
+            }
+        });
     }
 
     public void selectWorkspace(int position) {
+        currentWorkspacePosition = position;
         if (workspaceSpinner != null && workspaceSpinner.getSelectedItemPosition() != position) {
             workspaceSpinner.setSelection(position);
         }
@@ -208,6 +272,15 @@ public class PlatformHubActivity extends AppCompatActivity {
     }
 
     private void renderWorkspace(int position) {
+        if (discoveryFilterPanel != null) {
+            discoveryFilterPanel.setVisibility(position == 2 ? View.VISIBLE : View.GONE);
+        }
+        if (clubAdminSelectorPanel != null) {
+            clubAdminSelectorPanel.setVisibility(position == 1 ? View.VISIBLE : View.GONE);
+        }
+        if (interactiveContainer != null) {
+            interactiveContainer.removeAllViews();
+        }
         switch (position) {
             case 0:
                 renderSuperAdminWorkspace();
@@ -231,6 +304,617 @@ public class PlatformHubActivity extends AppCompatActivity {
         }
     }
 
+    // =========================================================================
+    // WORKSPACE 0: SUPERADMIN — GLOBAL GOVERNANCE
+    // =========================================================================
+
+    private void renderSuperAdminWorkspace() {
+        sectionHeaderText.setText("SuperAdmin Global Governance Summary");
+        primaryActionBtn.setText("Register New Club");
+        secondaryActionBtn.setText("Approve Pending");
+
+        Map<String, Object> m = governance.getSuperAdminGlobalMetrics(GovernanceLocalStore.SUPER_ADMIN_UID);
+        List<ClubApplication> apps = governance.getVisibleClubApplications(GovernanceLocalStore.SUPER_ADMIN_UID);
+        List<ClubProfile> clubs = governance.getAllClubs();
+
+        StringBuilder sb = new StringBuilder();
+        sb.append("Active SuperAdmin UID: ").append(governance.getActiveSuperAdminUid()).append("\n");
+        sb.append("Registered Users: ").append(m.get("totalUsers")).append("\n");
+        sb.append("Active Clubs: ").append(m.get("activeClubs"))
+                .append("  •  Suspended: ").append(m.get("suspendedClubs")).append("\n");
+        sb.append("Pending Club Applications: ").append(m.get("pendingClubApplications")).append("\n");
+        sb.append("Global Audit Events: ").append(m.get("totalAuditEvents")).append("\n");
+        outputText.setText(sb.toString());
+
+        interactiveContainer.removeAllViews();
+
+        // 1. Club Applications Queue
+        addSectionTitle("CLUB APPLICATIONS (" + apps.size() + ")");
+        if (apps.isEmpty()) {
+            addEmptyHint("No club applications submitted yet.");
+        } else {
+            for (ClubApplication app : apps) {
+                LinearLayout card = createSurfaceCard();
+                addCardHeaderRow(card, app.clubName, app.status.name(), statusColorForApp(app.status));
+                addCardMeta(card, String.format(Locale.US, "%s, %s, %s  •  Formats: %s",
+                        safe(app.city), safe(app.state), safe(app.country), safe(app.supportedFormatsCsv)));
+                addCardMeta(card, "Applicant: " + safe(app.applicantName)
+                        + (app.groundInfo != null && !app.groundInfo.isEmpty() ? "  •  Ground: " + app.groundInfo : ""));
+                if (app.reviewerNotes != null && !app.reviewerNotes.isEmpty()) {
+                    addCardMeta(card, "Review Note: " + app.reviewerNotes);
+                }
+
+                if (app.status == ClubApplicationStatus.PENDING_REVIEW
+                        || app.status == ClubApplicationStatus.INFO_REQUIRED) {
+                    LinearLayout actions = createActionRow();
+                    actions.addView(createSmallActionButton("Approve", true, v -> {
+                        governance.reviewClubApplication(
+                                GovernanceLocalStore.SUPER_ADMIN_UID, app.applicationId,
+                                ClubApplicationStatus.APPROVED, "Verified & provisioned by SuperAdmin");
+                        persistAndMirrorAudit("CLUB_APPROVED", app.applicationId, app.clubName);
+                        Toast.makeText(this, app.clubName + " is now ACTIVE", Toast.LENGTH_SHORT).show();
+                        renderSuperAdminWorkspace();
+                    }));
+                    actions.addView(createSmallActionButton("Request Info", false, v ->
+                            showDecisionNoteDialog("Request Additional Info", app.clubName, note -> {
+                                governance.reviewClubApplication(
+                                        GovernanceLocalStore.SUPER_ADMIN_UID, app.applicationId,
+                                        ClubApplicationStatus.INFO_REQUIRED, note);
+                                persistAndMirrorAudit("CLUB_INFO_REQUIRED", app.applicationId, note);
+                                renderSuperAdminWorkspace();
+                            })));
+                    actions.addView(createSmallActionButton("Reject", false, v ->
+                            showDecisionNoteDialog("Reject Club Application", app.clubName, note -> {
+                                governance.reviewClubApplication(
+                                        GovernanceLocalStore.SUPER_ADMIN_UID, app.applicationId,
+                                        ClubApplicationStatus.REJECTED, note);
+                                persistAndMirrorAudit("CLUB_REJECTED", app.applicationId, note);
+                                renderSuperAdminWorkspace();
+                            })));
+                    card.addView(actions);
+                }
+                interactiveContainer.addView(card);
+            }
+        }
+
+        // 2. Active & Suspended Clubs Lifecycle Governance
+        addSectionTitle("CLUB LIFECYCLE GOVERNANCE (" + clubs.size() + ")");
+        for (ClubProfile club : clubs) {
+            LinearLayout card = createSurfaceCard();
+            boolean isActive = club.status == ClubLifecycleStatus.ACTIVE;
+            addCardHeaderRow(card, club.clubName, club.status.name(),
+                    isActive ? R.color.colorSuccess : R.color.colorDanger);
+            addCardMeta(card, String.format(Locale.US, "%s, %s  •  %d Active Members  •  Config v%d",
+                    safe(club.city), safe(club.country), governance.getActiveMemberCount(club.clubId), club.configVersion));
+            addCardMeta(card, "Formats: " + safe(club.supportedFormatsCsv) + "  •  Ruleset: " + safe(club.defaultRulesProfileId));
+
+            LinearLayout actions = createActionRow();
+            actions.addView(createSmallActionButton(
+                    isActive ? "Suspend Club" : "Reactivate Club", !isActive, v -> {
+                        ClubLifecycleStatus next = isActive
+                                ? ClubLifecycleStatus.SUSPENDED : ClubLifecycleStatus.ACTIVE;
+                        governance.setClubLifecycleStatus(GovernanceLocalStore.SUPER_ADMIN_UID, club.clubId, next);
+                        persistAndMirrorAudit("CLUB_STATUS_" + next.name(), club.clubId, club.clubName);
+                        Toast.makeText(this, club.clubName + " marked " + next.name(), Toast.LENGTH_SHORT).show();
+                        renderSuperAdminWorkspace();
+                    }));
+            actions.addView(createSmallActionButton("Manage Club", false, v -> {
+                selectedClubId = club.clubId;
+                selectWorkspace(1);
+            }));
+            card.addView(actions);
+            interactiveContainer.addView(card);
+        }
+
+        // 3. Audit Trail Action
+        LinearLayout auditCard = createSurfaceCard();
+        addCardHeaderRow(auditCard, "Immutable Governance Audit Log",
+                m.get("totalAuditEvents") + " EVENTS", R.color.colorPrimary);
+        addCardMeta(auditCard, "Every club application, approval, suspension, and membership decision is recorded.");
+        LinearLayout auditActions = createActionRow();
+        auditActions.addView(createSmallActionButton("Inspect Audit Trail", false, v -> showAuditTrailDialog(null)));
+        auditCard.addView(auditActions);
+        interactiveContainer.addView(auditCard);
+
+        primaryActionBtn.setOnClickListener(v -> showClubApplicationDialog());
+
+        secondaryActionBtn.setOnClickListener(v -> {
+            int approvedCount = 0;
+            for (ClubApplication a : governance.getVisibleClubApplications(GovernanceLocalStore.SUPER_ADMIN_UID)) {
+                if (a.status == ClubApplicationStatus.PENDING_REVIEW) {
+                    governance.reviewClubApplication(
+                            GovernanceLocalStore.SUPER_ADMIN_UID, a.applicationId,
+                            ClubApplicationStatus.APPROVED, "Approved via SuperAdmin Hub");
+                    approvedCount++;
+                }
+            }
+            if (approvedCount > 0) {
+                persistAndMirrorAudit("BULK_CLUB_APPROVAL", "GLOBAL", "Approved " + approvedCount);
+            }
+            Toast.makeText(this, "Approved " + approvedCount + " club application(s)", Toast.LENGTH_SHORT).show();
+            renderSuperAdminWorkspace();
+        });
+    }
+
+    // =========================================================================
+    // WORKSPACE 1: CLUBADMIN — CLUB OPERATIONS, CONFIG & MEMBERSHIPS
+    // =========================================================================
+
+    private void renderClubAdminWorkspace() {
+        sectionHeaderText.setText("ClubAdmin Operations & Membership Approvals");
+        primaryActionBtn.setText("Approve Next Pending");
+        secondaryActionBtn.setText("Configure Club");
+
+        managedClubsCache.clear();
+        managedClubsCache.addAll(governance.getAllClubs());
+        if (managedClubsCache.isEmpty()) {
+            outputText.setText("No provisioned clubs available yet. Submit & approve a club first.");
+            return;
+        }
+        int selectedIdx = 0;
+        for (int i = 0; i < managedClubsCache.size(); i++) {
+            if (managedClubsCache.get(i).clubId.equals(selectedClubId)) {
+                selectedIdx = i;
+                break;
+            }
+        }
+        ClubProfile activeClub = managedClubsCache.get(selectedIdx);
+        selectedClubId = activeClub.clubId;
+
+        List<String> clubNames = new ArrayList<>();
+        for (ClubProfile c : managedClubsCache) {
+            clubNames.add(c.clubName + " (" + safe(c.city) + ")");
+        }
+        ArrayAdapter<String> clubAdapter = new ArrayAdapter<>(
+                this, android.R.layout.simple_spinner_item, clubNames);
+        clubAdapter.setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item);
+        managedClubSpinner.setOnItemSelectedListener(null);
+        managedClubSpinner.setAdapter(clubAdapter);
+        managedClubSpinner.setSelection(selectedIdx, false);
+        managedClubSpinner.setOnItemSelectedListener(new AdapterView.OnItemSelectedListener() {
+            @Override
+            public void onItemSelected(AdapterView<?> parent, View view, int pos, long id) {
+                if (pos >= 0 && pos < managedClubsCache.size()) {
+                    String nextId = managedClubsCache.get(pos).clubId;
+                    if (!nextId.equals(selectedClubId)) {
+                        selectedClubId = nextId;
+                        renderClubAdminWorkspace();
+                    }
+                }
+            }
+
+            @Override
+            public void onNothingSelected(AdapterView<?> parent) {
+            }
+        });
+
+        List<MembershipRequest> reqs = governance.getMembershipRequestsForClub(
+                GovernanceLocalStore.SUPER_ADMIN_UID, activeClub.clubId);
+        List<ClubMembership> members = governance.getClubMembers(
+                GovernanceLocalStore.SUPER_ADMIN_UID, activeClub.clubId);
+
+        StringBuilder sb = new StringBuilder();
+        sb.append("Club Namespace: ").append(activeClub.clubId).append("\n");
+        sb.append("Config v").append(activeClub.configVersion)
+                .append("  •  Ruleset: ").append(activeClub.defaultRulesProfileId)
+                .append("  •  AI: ").append(activeClub.aiCommentaryEnabled ? "ON" : "OFF")
+                .append("  •  Auctions: ").append(activeClub.auctionModuleEnabled ? "ON" : "OFF").append("\n");
+        sb.append("Local SQLite Teams: ").append(dbHandler.getAllTeamNames().size())
+                .append("  •  Players: ").append(dbHandler.viewAllPlayers().size()).append("\n\n");
+        sb.append("MEMBERSHIP REQUESTS: ").append(reqs.size()).append("\n");
+        outputText.setText(sb.toString());
+
+        interactiveContainer.removeAllViews();
+
+        // 1. Club Configuration Summary Card
+        LinearLayout configCard = createSurfaceCard();
+        addCardHeaderRow(configCard, activeClub.clubName, "CONFIG v" + activeClub.configVersion, R.color.colorPrimary);
+        addCardMeta(configCard, String.format(Locale.US, "%s, %s, %s  •  Formats: %s",
+                safe(activeClub.city), safe(activeClub.state), safe(activeClub.country), safe(activeClub.supportedFormatsCsv)));
+        addCardMeta(configCard, "Ruleset: " + safe(activeClub.defaultRulesProfileId)
+                + "  •  AI Comm: " + (activeClub.aiCommentaryEnabled ? "Enabled" : "Disabled")
+                + "  •  Auctions: " + (activeClub.auctionModuleEnabled ? "Enabled" : "Disabled"));
+        LinearLayout cfgActions = createActionRow();
+        cfgActions.addView(createSmallActionButton("Edit Club Settings", true, v -> showClubConfigDialog(activeClub)));
+        cfgActions.addView(createSmallActionButton("Club Audit Log", false, v -> showAuditTrailDialog(activeClub.clubId)));
+        configCard.addView(cfgActions);
+        interactiveContainer.addView(configCard);
+
+        // 2. Incoming Membership Requests
+        addSectionTitle("MEMBERSHIP REQUESTS (" + reqs.size() + ")");
+        if (reqs.isEmpty()) {
+            addEmptyHint("No membership requests for " + activeClub.clubName + " yet.");
+        } else {
+            for (MembershipRequest r : reqs) {
+                LinearLayout card = createSurfaceCard();
+                addCardHeaderRow(card, r.applicantName, r.status.name(), statusColorForMemberReq(r.status));
+                addCardMeta(card, "Requested Role: " + r.requestedRole.name()
+                        + "  •  Team: " + safe(r.preferredTeamCategory));
+                if (r.note != null && !r.note.isEmpty()) {
+                    addCardMeta(card, "Note: " + r.note);
+                }
+                if (r.status == MembershipRequestStatus.PENDING
+                        || r.status == MembershipRequestStatus.INFO_REQUIRED) {
+                    LinearLayout actions = createActionRow();
+                    actions.addView(createSmallActionButton("Approve", true, v -> {
+                        governance.reviewMembershipRequest(
+                                GovernanceLocalStore.SUPER_ADMIN_UID, activeClub.clubId, r.requestId,
+                                MembershipRequestStatus.APPROVED, r.requestedRole);
+                        persistAndMirrorAudit("MEMBER_APPROVED", r.requestId, r.applicantName);
+                        Toast.makeText(this, r.applicantName + " joined as " + r.requestedRole, Toast.LENGTH_SHORT).show();
+                        renderClubAdminWorkspace();
+                    }));
+                    actions.addView(createSmallActionButton("Reject", false, v -> {
+                        governance.reviewMembershipRequest(
+                                GovernanceLocalStore.SUPER_ADMIN_UID, activeClub.clubId, r.requestId,
+                                MembershipRequestStatus.REJECTED);
+                        persistAndMirrorAudit("MEMBER_REJECTED", r.requestId, r.applicantName);
+                        Toast.makeText(this, "Request rejected", Toast.LENGTH_SHORT).show();
+                        renderClubAdminWorkspace();
+                    }));
+                    card.addView(actions);
+                }
+                interactiveContainer.addView(card);
+            }
+        }
+
+        // 3. Active Club Members Roster
+        addSectionTitle("ACTIVE CLUB MEMBERS (" + members.size() + ")");
+        for (ClubMembership mem : members) {
+            LinearLayout card = createSurfaceCard();
+            boolean isOwner = activeClub.ownerUid != null && activeClub.ownerUid.equals(mem.uid);
+            addCardHeaderRow(card, mem.uid, mem.rolesToCsv(), R.color.colorSuccess);
+            addCardMeta(card, isOwner ? "Primary Club Owner & Administrator" : "Active verified club member");
+            if (!isOwner) {
+                LinearLayout actions = createActionRow();
+                actions.addView(createSmallActionButton("Revoke Access", false, v -> {
+                    governance.revokeClubMembership(GovernanceLocalStore.SUPER_ADMIN_UID, activeClub.clubId, mem.uid);
+                    persistAndMirrorAudit("MEMBER_REVOKED", mem.uid, activeClub.clubId);
+                    Toast.makeText(this, "Removed " + mem.uid + " from " + activeClub.clubName, Toast.LENGTH_SHORT).show();
+                    renderClubAdminWorkspace();
+                }));
+                card.addView(actions);
+            }
+            interactiveContainer.addView(card);
+        }
+
+        primaryActionBtn.setOnClickListener(v -> {
+            for (MembershipRequest r : reqs) {
+                if (r.status == MembershipRequestStatus.PENDING) {
+                    governance.reviewMembershipRequest(
+                            GovernanceLocalStore.SUPER_ADMIN_UID, activeClub.clubId, r.requestId,
+                            MembershipRequestStatus.APPROVED, r.requestedRole);
+                    persistAndMirrorAudit("MEMBER_APPROVED", r.requestId, r.applicantName);
+                    Toast.makeText(this, "Approved " + r.applicantName, Toast.LENGTH_SHORT).show();
+                    renderClubAdminWorkspace();
+                    return;
+                }
+            }
+            Toast.makeText(this, "No pending membership requests for this club", Toast.LENGTH_SHORT).show();
+        });
+
+        secondaryActionBtn.setOnClickListener(v -> showClubConfigDialog(activeClub));
+    }
+
+    // =========================================================================
+    // WORKSPACE 2: PLAYER & OFFICIALS — CLUB DISCOVERY
+    // =========================================================================
+
+    private void renderPlayerDiscoveryWorkspace() {
+        sectionHeaderText.setText("Player & Officials Club Discovery");
+        primaryActionBtn.setText("Register New Club");
+        secondaryActionBtn.setText("Log Umpire Verification");
+
+        String query = discoverySearchInput != null ? discoverySearchInput.getText().toString().trim() : "";
+        String countrySel = discoveryCountrySpinner != null && discoveryCountrySpinner.getSelectedItem() != null
+                ? discoveryCountrySpinner.getSelectedItem().toString() : "All Countries";
+        String formatSel = discoveryFormatSpinner != null && discoveryFormatSpinner.getSelectedItem() != null
+                ? discoveryFormatSpinner.getSelectedItem().toString() : "All Formats";
+
+        ClubDiscoveryFilter filter = new ClubDiscoveryFilter();
+        if (!"All Countries".equals(countrySel)) {
+            filter.country = countrySel;
+        }
+        if (!"All Formats".equals(formatSel)) {
+            filter.format = formatSel;
+        }
+        List<ClubProfile> clubs = governance.discoverClubsWithQuery(query, filter);
+
+        StringBuilder sb = new StringBuilder();
+        sb.append("FILTER: ").append(countrySel).append(" • ").append(formatSel)
+                .append(query.isEmpty() ? "" : " • \"" + query + "\"").append("\n");
+        sb.append("MATCHING ACTIVE CLUBS (").append(clubs.size()).append("):\n");
+        for (ClubProfile c : clubs) {
+            sb.append(String.format(Locale.US, "• %s — %s, %s (Formats: %s, Config v%d)\n",
+                    c.clubName, safe(c.city), safe(c.country), safe(c.supportedFormatsCsv), c.configVersion));
+        }
+        MatchState latest = dbHandler.getLatestActiveMatchState();
+        if (latest != null) {
+            List<UmpireDecisionEvent> decisions = dbHandler.getUmpireDecisionsForMatch(latest.matchUuid);
+            sb.append("\nUMPIRE OFFICIAL OBSERVATIONS (").append(decisions.size()).append("):\n");
+            for (UmpireDecisionEvent d : decisions) {
+                sb.append("• [").append(d.decisionType).append("] ").append(d.observationNote).append("\n");
+            }
+        }
+        outputText.setText(sb.toString());
+
+        interactiveContainer.removeAllViews();
+
+        // 1. Discoverable Active Clubs Cards
+        addSectionTitle("ACTIVE CLUBS (" + clubs.size() + ")");
+        if (clubs.isEmpty()) {
+            addEmptyHint("No active clubs match your current search & filter criteria.");
+        } else {
+            for (ClubProfile club : clubs) {
+                LinearLayout card = createSurfaceCard();
+                addCardHeaderRow(card, club.clubName, "ACTIVE", R.color.colorSuccess);
+                addCardMeta(card, String.format(Locale.US, "%s, %s, %s",
+                        safe(club.locality).isEmpty() ? safe(club.city) : club.locality + ", " + safe(club.city),
+                        safe(club.state), safe(club.country)));
+                addCardMeta(card, "Formats: " + safe(club.supportedFormatsCsv)
+                        + "  •  Members: " + governance.getActiveMemberCount(club.clubId)
+                        + "  •  Rules: " + safe(club.defaultRulesProfileId));
+
+                LinearLayout actions = createActionRow();
+                actions.addView(createSmallActionButton("Apply to Join", true, v -> showJoinClubDialog(club)));
+                actions.addView(createSmallActionButton("View Club Info", false, v -> showClubDetailsDialog(club)));
+                card.addView(actions);
+                interactiveContainer.addView(card);
+            }
+        }
+
+        // 2. My Submitted Membership Applications
+        String currentUid = getCurrentActorUid();
+        List<MembershipRequest> myReqs = governance.getMembershipRequestsForUser(currentUid);
+        if (!myReqs.isEmpty()) {
+            addSectionTitle("MY CLUB APPLICATIONS (" + myReqs.size() + ")");
+            for (MembershipRequest r : myReqs) {
+                ClubProfile targetClub = governance.getClubById(r.clubId);
+                String clubTitle = targetClub != null ? targetClub.clubName : r.clubId;
+                LinearLayout card = createSurfaceCard();
+                addCardHeaderRow(card, clubTitle, r.status.name(), statusColorForMemberReq(r.status));
+                addCardMeta(card, "Role: " + r.requestedRole.name() + "  •  Team: " + safe(r.preferredTeamCategory));
+                if (r.status == MembershipRequestStatus.PENDING
+                        || r.status == MembershipRequestStatus.INFO_REQUIRED) {
+                    LinearLayout actions = createActionRow();
+                    actions.addView(createSmallActionButton("Withdraw Request", false, v -> {
+                        governance.withdrawMembershipRequest(currentUid, r.clubId, r.requestId);
+                        persistAndMirrorAudit("MEMBER_WITHDRAWN", r.requestId, clubTitle);
+                        Toast.makeText(this, "Application withdrawn", Toast.LENGTH_SHORT).show();
+                        renderPlayerDiscoveryWorkspace();
+                    }));
+                    card.addView(actions);
+                }
+                interactiveContainer.addView(card);
+            }
+        }
+
+        primaryActionBtn.setOnClickListener(v -> showClubApplicationDialog());
+
+        secondaryActionBtn.setOnClickListener(v -> {
+            MatchState active = dbHandler.getLatestActiveMatchState();
+            if (active != null) {
+                UmpireDecisionEvent ev = new UmpireDecisionEvent(
+                        active.matchUuid, selectedClubId, "uid_umpire_1", "Elite Umpire",
+                        "", "MATCH_VERIFIED", "Pitch inspection and match conditions verified.");
+                dbHandler.saveUmpireDecisionEvent(ev);
+                Toast.makeText(this, "Umpire observation saved to SQLite v5", Toast.LENGTH_SHORT).show();
+                renderPlayerDiscoveryWorkspace();
+            } else {
+                Toast.makeText(this, "Open Scorer Pad first to start a match session", Toast.LENGTH_SHORT).show();
+            }
+        });
+    }
+
+    // =========================================================================
+    // DIALOGS: REGISTER CLUB, APPLY TO JOIN, CONFIGURE CLUB, AUDIT TRAIL
+    // =========================================================================
+
+    private void showClubApplicationDialog() {
+        LinearLayout form = createDialogForm();
+
+        EditText clubNameInput = addDialogInput(form, "Club Name (e.g., Coastal Strikers CC)", "");
+        EditText countryInput = addDialogInput(form, "Country (e.g., India, United Kingdom)", "India");
+        EditText stateInput = addDialogInput(form, "State / Region (e.g., Maharashtra)", "");
+        EditText cityInput = addDialogInput(form, "City (e.g., Mumbai)", "");
+        EditText localityInput = addDialogInput(form, "Locality / Area (e.g., Bandra)", "");
+        EditText groundInput = addDialogInput(form, "Home Ground / Facility", "");
+        EditText formatsInput = addDialogInput(form, "Formats (e.g., T20,ODI,Test)", "T20,ODI");
+
+        new AlertDialog.Builder(this)
+                .setTitle("Register New Cricket Club")
+                .setView(form)
+                .setPositiveButton("Submit for Approval", (d, w) -> {
+                    String name = clubNameInput.getText().toString().trim();
+                    if (name.length() < 3) {
+                        Toast.makeText(this, "Club name must be at least 3 characters", Toast.LENGTH_SHORT).show();
+                        return;
+                    }
+                    ClubApplication newApp = new ClubApplication(
+                            getCurrentActorUid(), getCurrentActorName(), name);
+                    newApp.country = orDefault(countryInput.getText().toString().trim(), "India");
+                    newApp.state = stateInput.getText().toString().trim();
+                    newApp.city = orDefault(cityInput.getText().toString().trim(), "Mumbai");
+                    newApp.locality = localityInput.getText().toString().trim();
+                    newApp.groundInfo = groundInput.getText().toString().trim();
+                    newApp.supportedFormatsCsv = orDefault(formatsInput.getText().toString().trim(), "T20,ODI");
+                    governance.submitClubApplication(newApp);
+                    persistAndMirrorAudit("CLUB_APP_SUBMITTED", newApp.applicationId, name);
+                    if (firebaseClient.isLiveBackendAvailable()) {
+                        new Thread(() -> {
+                            try {
+                                firebaseClient.submitClubApplicationToFirestore(newApp);
+                            } catch (Exception ignored) {
+                            }
+                        }).start();
+                    }
+                    Toast.makeText(this, "Submitted (" + newApp.status + ") for SuperAdmin review", Toast.LENGTH_LONG).show();
+                    renderWorkspace(currentWorkspacePosition);
+                })
+                .setNegativeButton("Cancel", null)
+                .show();
+    }
+
+    private void showJoinClubDialog(ClubProfile club) {
+        LinearLayout form = createDialogForm();
+
+        TextView roleLabel = new TextView(this);
+        roleLabel.setText("Requested Club Role");
+        roleLabel.setTextColor(ContextCompat.getColor(this, R.color.colorTextSecondary));
+        form.addView(roleLabel);
+
+        Spinner roleSpinner = new Spinner(this);
+        ClubRole[] joinRoles = new ClubRole[]{
+                ClubRole.PLAYER, ClubRole.SCORER, ClubRole.UMPIRE, ClubRole.COMMENTATOR, ClubRole.COACH
+        };
+        List<String> roleLabels = new ArrayList<>();
+        for (ClubRole r : joinRoles) roleLabels.add(r.name());
+        ArrayAdapter<String> roleAdapter = new ArrayAdapter<>(
+                this, android.R.layout.simple_spinner_item, roleLabels);
+        roleAdapter.setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item);
+        roleSpinner.setAdapter(roleAdapter);
+        form.addView(roleSpinner);
+
+        EditText teamInput = addDialogInput(form, "Preferred Team / Category (e.g., First XI, U-19)", "First XI");
+        EditText noteInput = addDialogInput(form, "Playing style, experience, or note", "");
+
+        new AlertDialog.Builder(this)
+                .setTitle("Apply to " + club.clubName)
+                .setView(form)
+                .setPositiveButton("Submit Request", (d, w) -> {
+                    ClubRole chosenRole = joinRoles[roleSpinner.getSelectedItemPosition()];
+                    MembershipRequest req = new MembershipRequest(
+                            club.clubId, getCurrentActorUid(), getCurrentActorName(), chosenRole);
+                    req.preferredTeamCategory = orDefault(teamInput.getText().toString().trim(), "First XI");
+                    req.note = noteInput.getText().toString().trim();
+                    governance.submitMembershipRequest(req);
+                    persistAndMirrorAudit("MEMBERSHIP_REQUESTED", req.requestId, club.clubName);
+                    if (firebaseClient.isLiveBackendAvailable()) {
+                        new Thread(() -> {
+                            try {
+                                firebaseClient.submitMembershipRequestToFirestore(req);
+                            } catch (Exception ignored) {
+                            }
+                        }).start();
+                    }
+                    Toast.makeText(this, "Membership request sent to " + club.clubName, Toast.LENGTH_LONG).show();
+                    renderPlayerDiscoveryWorkspace();
+                })
+                .setNegativeButton("Cancel", null)
+                .show();
+    }
+
+    private void showClubDetailsDialog(ClubProfile club) {
+        String msg = "Club ID: " + club.clubId + "\n"
+                + "Location: " + safe(club.locality) + ", " + safe(club.city) + ", " + safe(club.state) + ", " + safe(club.country) + "\n"
+                + "Formats: " + safe(club.supportedFormatsCsv) + "\n"
+                + "Age Groups: " + safe(club.ageGroupsCsv) + "\n"
+                + "Default Ruleset: " + safe(club.defaultRulesProfileId) + "\n"
+                + "Active Members: " + governance.getActiveMemberCount(club.clubId) + "\n"
+                + "AI Commentary: " + (club.aiCommentaryEnabled ? "Enabled" : "Disabled") + "\n"
+                + "League Auctions: " + (club.auctionModuleEnabled ? "Enabled" : "Disabled") + "\n"
+                + "Config Version: v" + club.configVersion;
+        new AlertDialog.Builder(this)
+                .setTitle(club.clubName)
+                .setMessage(msg)
+                .setPositiveButton("Apply to Join", (d, w) -> showJoinClubDialog(club))
+                .setNegativeButton("Close", null)
+                .show();
+    }
+
+    private void showClubConfigDialog(ClubProfile club) {
+        LinearLayout form = createDialogForm();
+
+        TextView rulesLabel = new TextView(this);
+        rulesLabel.setText("Default Playing Conditions Ruleset");
+        rulesLabel.setTextColor(ContextCompat.getColor(this, R.color.colorTextSecondary));
+        form.addView(rulesLabel);
+
+        Spinner rulesSpinner = new Spinner(this);
+        ArrayAdapter<String> rulesAdapter = new ArrayAdapter<>(
+                this, android.R.layout.simple_spinner_item, Arrays.asList(RULESET_OPTIONS));
+        rulesAdapter.setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item);
+        rulesSpinner.setAdapter(rulesAdapter);
+        for (int i = 0; i < RULESET_OPTIONS.length; i++) {
+            if (RULESET_OPTIONS[i].equals(club.defaultRulesProfileId)) {
+                rulesSpinner.setSelection(i);
+                break;
+            }
+        }
+        form.addView(rulesSpinner);
+
+        CheckBox aiBox = new CheckBox(this);
+        aiBox.setText("Enable Offline AI Commentary");
+        aiBox.setChecked(club.aiCommentaryEnabled);
+        form.addView(aiBox);
+
+        CheckBox auctionBox = new CheckBox(this);
+        auctionBox.setText("Enable League Auction Module");
+        auctionBox.setChecked(club.auctionModuleEnabled);
+        form.addView(auctionBox);
+
+        new AlertDialog.Builder(this)
+                .setTitle("Configure " + club.clubName)
+                .setView(form)
+                .setPositiveButton("Save Config", (d, w) -> {
+                    String ruleset = RULESET_OPTIONS[rulesSpinner.getSelectedItemPosition()];
+                    ClubProfile updated = governance.updateClubConfiguration(
+                            GovernanceLocalStore.SUPER_ADMIN_UID, club.clubId,
+                            ruleset, aiBox.isChecked(), auctionBox.isChecked());
+                    persistAndMirrorAudit("CLUB_CONFIG_SAVED", club.clubId, "v" + updated.configVersion);
+                    Toast.makeText(this, "Saved configuration v" + updated.configVersion, Toast.LENGTH_SHORT).show();
+                    renderClubAdminWorkspace();
+                })
+                .setNegativeButton("Cancel", null)
+                .show();
+    }
+
+    private void showDecisionNoteDialog(String title, String clubName, OnNoteSubmitted listener) {
+        LinearLayout form = createDialogForm();
+        EditText noteInput = addDialogInput(form, "Reason or requested details", "");
+        new AlertDialog.Builder(this)
+                .setTitle(title + " — " + clubName)
+                .setView(form)
+                .setPositiveButton("Confirm", (d, w) -> {
+                    String note = orDefault(noteInput.getText().toString().trim(), "Reviewed by SuperAdmin");
+                    listener.onSubmit(note);
+                })
+                .setNegativeButton("Cancel", null)
+                .show();
+    }
+
+    private void showAuditTrailDialog(String clubIdOrNull) {
+        List<AuditLogEntry> logs = governance.getAuditLogsForScope(GovernanceLocalStore.SUPER_ADMIN_UID, clubIdOrNull);
+        StringBuilder sb = new StringBuilder();
+        DateFormat df = DateFormat.getDateTimeInstance(DateFormat.SHORT, DateFormat.SHORT);
+        for (int i = logs.size() - 1; i >= Math.max(0, logs.size() - 30); i--) {
+            AuditLogEntry e = logs.get(i);
+            sb.append(df.format(new Date(e.timestamp))).append("\n");
+            sb.append("[").append(e.outcome).append("] ").append(e.action)
+                    .append(" (").append(e.scope).append(")\n");
+            if (e.detail != null && !e.detail.isEmpty()) {
+                sb.append("  ").append(e.detail).append("\n");
+            }
+            sb.append("\n");
+        }
+        if (sb.length() == 0) {
+            sb.append("No audit records found for this scope.");
+        }
+        new AlertDialog.Builder(this)
+                .setTitle(clubIdOrNull == null ? "Global Governance Audit Trail" : "Club Audit Trail")
+                .setMessage(sb.toString())
+                .setPositiveButton("Close", null)
+                .show();
+    }
+
+    private interface OnNoteSubmitted {
+        void onSubmit(String note);
+    }
+
+    // =========================================================================
+    // WORKSPACES 3, 4, 5: AI COMMENTARY, AUCTIONS, TOURNAMENTS (PRESERVED)
+    // =========================================================================
+
     private void renderTournamentWorkspace() {
         sectionHeaderText.setText("Tournament & League Fixtures Manager");
         primaryActionBtn.setText("Open Match Wizard");
@@ -253,172 +937,6 @@ public class PlatformHubActivity extends AppCompatActivity {
                 startActivity(new Intent(this, MatchSetupWizardActivity.class)));
         secondaryActionBtn.setOnClickListener(v ->
                 startActivity(new Intent(this, RulesConfigurationActivity.class)));
-    }
-
-    private void renderSuperAdminWorkspace() {
-        sectionHeaderText.setText("SuperAdmin Global Governance Dashboard");
-        primaryActionBtn.setText("Submit Sample Club App");
-        secondaryActionBtn.setText("Approve Pending Apps");
-
-        Map<String, Object> m = governance.getSuperAdminGlobalMetrics("uid_superadmin");
-        List<ClubApplication> apps = governance.getVisibleClubApplications("uid_superadmin");
-        StringBuilder sb = new StringBuilder();
-        sb.append("Active SuperAdmin UID: ").append(governance.getActiveSuperAdminUid()).append("\n");
-        sb.append("Registered Users: ").append(m.get("totalUsers")).append("\n");
-        sb.append("Active Clubs: ").append(m.get("activeClubs"))
-                .append("  •  Suspended: ").append(m.get("suspendedClubs")).append("\n");
-        sb.append("Pending Club Applications: ").append(m.get("pendingClubApplications")).append("\n");
-        sb.append("Global Audit Events: ").append(m.get("totalAuditEvents")).append("\n\n");
-        sb.append("CLUB APPLICATIONS QUEUE:\n");
-        for (ClubApplication a : apps) {
-            sb.append(String.format(Locale.US, "• %s (%s, %s) — [%s]\n",
-                    a.clubName, a.city, a.country, a.status));
-        }
-        outputText.setText(sb.toString());
-
-        primaryActionBtn.setOnClickListener(v -> showClubApplicationDialog());
-
-        secondaryActionBtn.setOnClickListener(v -> {
-            int approvedCount = 0;
-            for (ClubApplication a : governance.getVisibleClubApplications("uid_superadmin")) {
-                if (a.status == ClubApplicationStatus.PENDING_REVIEW) {
-                    governance.reviewClubApplication(
-                            "uid_superadmin", a.applicationId, ClubApplicationStatus.APPROVED, "Approved via Hub");
-                    approvedCount++;
-                }
-            }
-            Toast.makeText(this, "Approved " + approvedCount + " club application(s)", Toast.LENGTH_SHORT).show();
-            renderSuperAdminWorkspace();
-        });
-    }
-
-    private void showClubApplicationDialog() {
-        LinearLayout form = new LinearLayout(this);
-        form.setOrientation(LinearLayout.VERTICAL);
-        int pad = (int) (16 * getResources().getDisplayMetrics().density);
-        form.setPadding(pad, pad, pad, 0);
-
-        EditText clubNameInput = new EditText(this);
-        clubNameInput.setHint("Club Name (e.g., Coastal Strikers CC)");
-        form.addView(clubNameInput);
-
-        EditText cityInput = new EditText(this);
-        cityInput.setHint("City (e.g., Mumbai)");
-        form.addView(cityInput);
-
-        EditText formatsInput = new EditText(this);
-        formatsInput.setHint("Formats (e.g., T20,ODI,T10)");
-        formatsInput.setText("T20,ODI");
-        form.addView(formatsInput);
-
-        new AlertDialog.Builder(this)
-                .setTitle("ClubAdmin Onboarding Application")
-                .setView(form)
-                .setPositiveButton("Submit for SuperAdmin Review", (d, w) -> {
-                    String name = clubNameInput.getText().toString().trim();
-                    if (name.length() < 3) {
-                        Toast.makeText(this, "Club name must be at least 3 characters", Toast.LENGTH_SHORT).show();
-                        return;
-                    }
-                    ClubApplication newApp = new ClubApplication("uid_owner_1", "Club Owner", name);
-                    newApp.country = "India";
-                    newApp.city = cityInput.getText().toString().trim().isEmpty()
-                            ? "Mumbai" : cityInput.getText().toString().trim();
-                    newApp.supportedFormatsCsv = formatsInput.getText().toString().trim();
-                    governance.submitClubApplication(newApp);
-                    if (firebaseClient.isLiveBackendAvailable()) {
-                        new Thread(() -> {
-                            try {
-                                firebaseClient.submitClubApplicationToFirestore(newApp);
-                            } catch (Exception ignored) {
-                            }
-                        }).start();
-                    }
-                    Toast.makeText(this, "Submitted (" + newApp.status + ")", Toast.LENGTH_SHORT).show();
-                    renderSuperAdminWorkspace();
-                })
-                .setNegativeButton("Cancel", null)
-                .show();
-    }
-
-    private void renderClubAdminWorkspace() {
-        sectionHeaderText.setText("ClubAdmin Operations & Membership Approvals");
-        primaryActionBtn.setText("Approve Pending Member");
-        secondaryActionBtn.setText("Bump Club Config v+1");
-
-        List<MembershipRequest> reqs = governance.getMembershipRequestsForClub("uid_owner_1", demoClubId);
-        StringBuilder sb = new StringBuilder();
-        sb.append("Club Namespace: ").append(demoClubId).append("\n");
-        sb.append("Local SQLite Teams: ").append(dbHandler.getAllTeamNames().size())
-                .append("  •  Players: ").append(dbHandler.viewAllPlayers().size()).append("\n\n");
-        sb.append("MEMBERSHIP REQUESTS:\n");
-        for (MembershipRequest r : reqs) {
-            sb.append(String.format(Locale.US, "• %s (Role: %s) — [%s]\n",
-                    r.applicantName, r.requestedRole, r.status));
-        }
-        outputText.setText(sb.toString());
-
-        primaryActionBtn.setOnClickListener(v -> {
-            governance.reviewMembershipRequest(
-                    "uid_owner_1", demoClubId, demoMemberReqId,
-                    MembershipRequestStatus.APPROVED, ClubRole.PLAYER);
-            Toast.makeText(this, "Player membership approved!", Toast.LENGTH_SHORT).show();
-            renderClubAdminWorkspace();
-        });
-
-        secondaryActionBtn.setOnClickListener(v -> {
-            ClubProfile updated = governance.updateClubConfiguration(
-                    "uid_owner_1", demoClubId, "ICC_T20_STD", true, true);
-            Toast.makeText(this, "Club config updated to v" + updated.configVersion, Toast.LENGTH_SHORT).show();
-            renderClubAdminWorkspace();
-        });
-    }
-
-    private void renderPlayerDiscoveryWorkspace() {
-        sectionHeaderText.setText("Player & Officials Club Discovery (No Forced GPS)");
-        primaryActionBtn.setText("Discover T20 Clubs");
-        secondaryActionBtn.setText("Log Umpire Verification");
-
-        ClubDiscoveryFilter filter = new ClubDiscoveryFilter();
-        filter.country = "India";
-        filter.format = "T20";
-        List<ClubProfile> clubs = governance.discoverClubs(filter);
-
-        StringBuilder sb = new StringBuilder();
-        sb.append("FILTER: Country=India, Format=T20 (Manual Location Entry)\n");
-        sb.append("MATCHING ACTIVE CLUBS (").append(clubs.size()).append("):\n");
-        for (ClubProfile c : clubs) {
-            sb.append(String.format(Locale.US, "• %s — %s, %s (Formats: %s, Config v%d)\n",
-                    c.clubName, c.city, c.country, c.supportedFormatsCsv, c.configVersion));
-        }
-        MatchState latest = dbHandler.getLatestActiveMatchState();
-        if (latest != null) {
-            List<UmpireDecisionEvent> decisions = dbHandler.getUmpireDecisionsForMatch(latest.matchUuid);
-            sb.append("\nUMPIRE OFFICIAL OBSERVATIONS (").append(decisions.size()).append("):\n");
-            for (UmpireDecisionEvent d : decisions) {
-                sb.append("• [").append(d.decisionType).append("] ").append(d.observationNote).append("\n");
-            }
-        }
-        outputText.setText(sb.toString());
-
-        primaryActionBtn.setOnClickListener(v -> {
-            Toast.makeText(this, "Found " + clubs.size() + " active club(s)", Toast.LENGTH_SHORT).show();
-            renderPlayerDiscoveryWorkspace();
-        });
-
-        secondaryActionBtn.setOnClickListener(v -> {
-            MatchState active = dbHandler.getLatestActiveMatchState();
-            if (active != null) {
-                UmpireDecisionEvent ev = new UmpireDecisionEvent(
-                        active.matchUuid, demoClubId, "uid_umpire_1", "Elite Umpire",
-                        "", "MATCH_VERIFIED", "Pitch inspection and match conditions verified.");
-                dbHandler.saveUmpireDecisionEvent(ev);
-                Toast.makeText(this, "Umpire observation saved to SQLite v5", Toast.LENGTH_SHORT).show();
-                renderPlayerDiscoveryWorkspace();
-            } else {
-                Toast.makeText(this, "Open Scorer Pad first to start a match session", Toast.LENGTH_SHORT).show();
-            }
-        });
     }
 
     private void renderAiCommentaryWorkspace() {
@@ -452,7 +970,7 @@ public class PlatformHubActivity extends AppCompatActivity {
                 return;
             }
             List<CommentaryEntry> generated = aiEngine.generateBatchForQueuedEvents(
-                    demoClubId, active, active.appliedEvents);
+                    selectedClubId, active, active.appliedEvents);
             for (CommentaryEntry e : generated) {
                 dbHandler.saveCommentaryEntry(e);
             }
@@ -512,21 +1030,195 @@ public class PlatformHubActivity extends AppCompatActivity {
 
         secondaryActionBtn.setOnClickListener(v -> {
             if (!auctionSession.currentPlayerEntryId.isEmpty()) {
-                CricketAuctionEngine.closeCurrentLot(auctionSession, "uid_owner_1");
+                CricketAuctionEngine.closeCurrentLot(auctionSession, GovernanceLocalStore.DEFAULT_OWNER_UID);
                 Toast.makeText(this, "Lot finalized and squad updated!", Toast.LENGTH_SHORT).show();
                 renderAuctionWorkspace();
             } else {
-                // Re-nominate a fresh sample player so user can test another lot
                 AuctionPlayerEntry nextP = new AuctionPlayerEntry(
                         "uid_p_" + (auctionSession.playerPool.size() + 1),
                         "Player #" + (auctionSession.playerPool.size() + 1),
                         PlayerAuctionRole.BOWLER, "CAPPED", 300L, false);
                 CricketAuctionEngine.registerPlayerCandidate(auctionSession, nextP);
-                CricketAuctionEngine.verifyPlayerForPool(auctionSession, "uid_owner_1", nextP.playerEntryId);
-                CricketAuctionEngine.nominatePlayer(auctionSession, "uid_owner_1", nextP.playerEntryId, System.currentTimeMillis());
+                CricketAuctionEngine.verifyPlayerForPool(auctionSession, GovernanceLocalStore.DEFAULT_OWNER_UID, nextP.playerEntryId);
+                CricketAuctionEngine.nominatePlayer(auctionSession, GovernanceLocalStore.DEFAULT_OWNER_UID, nextP.playerEntryId, System.currentTimeMillis());
                 renderAuctionWorkspace();
             }
         });
+    }
+
+    // =========================================================================
+    // UI BUILDER HELPERS & PERSISTENCE
+    // =========================================================================
+
+    private void persistAndMirrorAudit(String action, String resourceId, String detail) {
+        governanceStore.save(governance);
+        dbHandler.appendLocalAuditLog(new AuditLogEntry(
+                getCurrentActorUid(), "GLOBAL", action, resourceId, detail, "SUCCESS"));
+    }
+
+    private String getCurrentActorUid() {
+        String fbUid = FirestoreRemoteStore.getAuthenticatedUserUid(this);
+        if (fbUid != null && !fbUid.isEmpty()) {
+            return fbUid;
+        }
+        return "uid_player_1";
+    }
+
+    private String getCurrentActorName() {
+        SharedPreferences prefs = getSharedPreferences(RoleOnboardingActivity.PREFS_ONBOARDING, MODE_PRIVATE);
+        String name = prefs.getString(RoleOnboardingActivity.KEY_USER_NAME, "");
+        return name.isEmpty() ? "Club Member" : name;
+    }
+
+    private void addSectionTitle(String title) {
+        TextView tv = new TextView(this);
+        tv.setText(title);
+        tv.setTextSize(12f);
+        tv.setTextColor(ContextCompat.getColor(this, R.color.colorTextSecondary));
+        tv.setTypeface(null, android.graphics.Typeface.BOLD);
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT);
+        lp.setMargins(dp(4), dp(14), dp(4), dp(8));
+        tv.setLayoutParams(lp);
+        interactiveContainer.addView(tv);
+    }
+
+    private void addEmptyHint(String message) {
+        TextView tv = new TextView(this);
+        tv.setText(message);
+        tv.setTextSize(13f);
+        tv.setTextColor(ContextCompat.getColor(this, R.color.colorTextMuted));
+        tv.setPadding(dp(8), dp(8), dp(8), dp(8));
+        interactiveContainer.addView(tv);
+    }
+
+    private LinearLayout createSurfaceCard() {
+        LinearLayout card = new LinearLayout(this);
+        card.setOrientation(LinearLayout.VERTICAL);
+        card.setBackgroundResource(R.drawable.bg_grouped_surface);
+        int p = dp(16);
+        card.setPadding(p, p, p, p);
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT);
+        lp.bottomMargin = dp(10);
+        card.setLayoutParams(lp);
+        return card;
+    }
+
+    private void addCardHeaderRow(LinearLayout card, String title, String badgeText, int badgeColorRes) {
+        LinearLayout row = new LinearLayout(this);
+        row.setOrientation(LinearLayout.HORIZONTAL);
+        row.setGravity(Gravity.CENTER_VERTICAL);
+
+        TextView titleView = new TextView(this);
+        titleView.setText(title);
+        titleView.setTextSize(16f);
+        titleView.setTypeface(null, android.graphics.Typeface.BOLD);
+        titleView.setTextColor(ContextCompat.getColor(this, R.color.colorTextPrimary));
+        LinearLayout.LayoutParams titleLp = new LinearLayout.LayoutParams(
+                0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f);
+        titleView.setLayoutParams(titleLp);
+        row.addView(titleView);
+
+        TextView badge = new TextView(this);
+        badge.setText(badgeText);
+        badge.setTextSize(11f);
+        badge.setTypeface(null, android.graphics.Typeface.BOLD);
+        badge.setTextColor(ContextCompat.getColor(this, badgeColorRes));
+        badge.setPadding(dp(8), dp(3), dp(8), dp(3));
+        row.addView(badge);
+
+        card.addView(row);
+    }
+
+    private void addCardMeta(LinearLayout card, String text) {
+        TextView meta = new TextView(this);
+        meta.setText(text);
+        meta.setTextSize(13f);
+        meta.setTextColor(ContextCompat.getColor(this, R.color.colorTextSecondary));
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT);
+        lp.topMargin = dp(4);
+        meta.setLayoutParams(lp);
+        card.addView(meta);
+    }
+
+    private LinearLayout createActionRow() {
+        LinearLayout row = new LinearLayout(this);
+        row.setOrientation(LinearLayout.HORIZONTAL);
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT);
+        lp.topMargin = dp(12);
+        row.setLayoutParams(lp);
+        return row;
+    }
+
+    private Button createSmallActionButton(String label, boolean primary, View.OnClickListener listener) {
+        Button btn = new Button(this);
+        btn.setText(label);
+        btn.setAllCaps(false);
+        btn.setTextSize(12.5f);
+        btn.setStateListAnimator(null);
+        btn.setMinimumHeight(dp(40));
+        btn.setMinHeight(dp(40));
+        btn.setPadding(dp(12), dp(6), dp(12), dp(6));
+        if (primary) {
+            btn.setBackgroundColor(ContextCompat.getColor(this, R.color.colorPrimary));
+            btn.setTextColor(ContextCompat.getColor(this, R.color.colorOnPrimary));
+        } else {
+            btn.setBackgroundResource(R.drawable.rectangle);
+            btn.setTextColor(ContextCompat.getColor(this, R.color.colorTextPrimary));
+        }
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
+                0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f);
+        lp.setMargins(dp(3), 0, dp(3), 0);
+        btn.setLayoutParams(lp);
+        btn.setOnClickListener(listener);
+        return btn;
+    }
+
+    private LinearLayout createDialogForm() {
+        LinearLayout form = new LinearLayout(this);
+        form.setOrientation(LinearLayout.VERTICAL);
+        int pad = dp(18);
+        form.setPadding(pad, dp(12), pad, 0);
+        return form;
+    }
+
+    private EditText addDialogInput(LinearLayout form, String hint, String initialValue) {
+        EditText input = new EditText(this);
+        input.setHint(hint);
+        if (initialValue != null && !initialValue.isEmpty()) {
+            input.setText(initialValue);
+        }
+        form.addView(input);
+        return input;
+    }
+
+    private int statusColorForApp(ClubApplicationStatus status) {
+        if (status == ClubApplicationStatus.APPROVED) return R.color.colorSuccess;
+        if (status == ClubApplicationStatus.REJECTED) return R.color.colorDanger;
+        return R.color.colorWarning;
+    }
+
+    private int statusColorForMemberReq(MembershipRequestStatus status) {
+        if (status == MembershipRequestStatus.APPROVED) return R.color.colorSuccess;
+        if (status == MembershipRequestStatus.REJECTED || status == MembershipRequestStatus.WITHDRAWN) {
+            return R.color.colorDanger;
+        }
+        return R.color.colorWarning;
+    }
+
+    private int dp(int value) {
+        return Math.round(value * getResources().getDisplayMetrics().density);
+    }
+
+    private static String safe(String s) {
+        return s == null ? "" : s;
+    }
+
+    private static String orDefault(String value, String fallback) {
+        return (value == null || value.isEmpty()) ? fallback : value;
     }
 
     @Override
