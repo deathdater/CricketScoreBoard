@@ -26,6 +26,7 @@ import androidx.appcompat.widget.Toolbar;
 import androidx.core.view.GravityCompat;
 import androidx.drawerlayout.widget.DrawerLayout;
 
+import com.example.android.cricketscoreboard.CricketAnimations;
 import com.example.android.cricketscoreboard.DatabaseHandler;
 import com.example.android.cricketscoreboard.R;
 import com.example.android.cricketscoreboard.ScoreMan;
@@ -526,6 +527,7 @@ public class ScorerPadActivity extends AppCompatActivity
         if (view != null && UiPreferences.get(this).isScorerHapticsEnabled()) {
             view.performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY);
         }
+        CricketAnimations.animateBallTrigger(view);
 
         undoBall = findViewById(R.id.undo_checkBox);
         wickets = findViewById(R.id.Wickets_editText);
@@ -556,6 +558,7 @@ public class ScorerPadActivity extends AppCompatActivity
             }
             undoBall.setChecked(false);
             renderMatchState();
+            CricketAnimations.animateUndoRewind(batting_score);
             Snackbar.make(findViewById(R.id.activity_scorer_pad),
                     "Undo is completed", Snackbar.LENGTH_SHORT).show();
             return;
@@ -635,8 +638,11 @@ public class ScorerPadActivity extends AppCompatActivity
             return;
         }
 
+        int oversBefore = inn.completedOvers;
         matchState = dbHandler.recordMatchDelivery(matchState, candidate);
+        boolean overJustCompleted = matchState.getCurrentInnings().completedOvers > oversBefore;
         renderMatchState();
+        CricketAnimations.celebrateDelivery(this, batting_score, candidate, overJustCompleted);
         reset(view);
 
         String message = "The Score is " + score + "/" + wicketDown + " (" + overs + "." + balls + " ov)";

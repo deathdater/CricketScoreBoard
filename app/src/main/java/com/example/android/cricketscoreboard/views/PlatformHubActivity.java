@@ -21,6 +21,7 @@ import androidx.appcompat.app.AlertDialog;
 import androidx.appcompat.app.AppCompatActivity;
 import androidx.core.content.ContextCompat;
 
+import com.example.android.cricketscoreboard.CricketAnimations;
 import com.example.android.cricketscoreboard.DatabaseHandler;
 import com.example.android.cricketscoreboard.R;
 import com.example.android.cricketscoreboard.ai.OfflineAiCommentaryEngine;
@@ -352,6 +353,7 @@ public class PlatformHubActivity extends AppCompatActivity {
                                 GovernanceLocalStore.SUPER_ADMIN_UID, app.applicationId,
                                 ClubApplicationStatus.APPROVED, "Verified & provisioned by SuperAdmin");
                         persistAndMirrorAudit("CLUB_APPROVED", app.applicationId, app.clubName);
+                        CricketAnimations.showCalloutBanner(this, "CLUB APPROVED • " + app.clubName, 0xFF1E7E34, 0xFFFFFFFF);
                         Toast.makeText(this, app.clubName + " is now ACTIVE", Toast.LENGTH_SHORT).show();
                         renderSuperAdminWorkspace();
                     }));
@@ -1102,6 +1104,7 @@ public class PlatformHubActivity extends AppCompatActivity {
                 LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT);
         lp.bottomMargin = dp(10);
         card.setLayoutParams(lp);
+        CricketAnimations.animateCardEntrance(card, interactiveContainer.getChildCount());
         return card;
     }
 

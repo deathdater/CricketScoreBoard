@@ -31,6 +31,7 @@ import androidx.fragment.app.FragmentActivity;
 import androidx.viewpager2.adapter.FragmentStateAdapter;
 import androidx.viewpager2.widget.ViewPager2;
 
+import com.example.android.cricketscoreboard.CricketAnimations;
 import com.example.android.cricketscoreboard.DatabaseHandler;
 import com.example.android.cricketscoreboard.R;
 import com.example.android.cricketscoreboard.UiSettingsDialog;
@@ -111,6 +112,7 @@ public class ScorerTabActivity extends AppCompatActivity {
             } else {
                 dbHandler.undoLastMatchDelivery(current.matchUuid);
                 refreshAllTabs();
+                CricketAnimations.animateUndoRewind(mViewPager);
                 Snackbar.make(view, "Last delivery undone", Snackbar.LENGTH_SHORT).show();
             }
         });
@@ -172,6 +174,7 @@ public class ScorerTabActivity extends AppCompatActivity {
         InningsScorecard inn2 = state.getOrCreateInnings(2);
         dbHandler.saveMatchSessionHeader(state, 0);
         refreshAllTabs();
+        CricketAnimations.showCalloutBanner(this, "INNINGS 2 • CHASE ON", 0xFF12151A, 0xFFD4AF7A);
         Snackbar.make(mViewPager,
                 "Innings 2 started • " + inn2.battingTeamName + " need " + inn2.targetRuns + " to win",
                 Snackbar.LENGTH_LONG).show();
@@ -463,9 +466,12 @@ public class ScorerTabActivity extends AppCompatActivity {
                     .setWasFreeHit(curInn.freeHitArmed)
                     .build();
 
+            int oversBefore = curInn.completedOvers;
             try {
-                host.getDbHandler().recordMatchDelivery(current, ev);
+                MatchState updated = host.getDbHandler().recordMatchDelivery(current, ev);
+                boolean overJustCompleted = updated.getCurrentInnings().completedOvers > oversBefore;
                 host.refreshAllTabs();
+                CricketAnimations.celebrateDelivery(host, oversField, ev, overJustCompleted);
             } catch (IllegalArgumentException ex) {
                 Snackbar.make(rootView, ex.getMessage(), Snackbar.LENGTH_LONG).show();
             }
@@ -479,7 +485,7 @@ public class ScorerTabActivity extends AppCompatActivity {
 
             if (overProgress != null) {
                 overProgress.setMax(state.rulesProfile.ballsPerOver);
-                overProgress.setProgress(inn.ballsInCurrentOver);
+                CricketAnimations.animateOverProgress(overProgress, inn.ballsInCurrentOver);
             }
             oversField.setText(inn.battingTeamName + " " + inn.getScoreSlashWickets()
                     + " (" + inn.getOversNotation() + " Overs)");
@@ -615,6 +621,7 @@ public class ScorerTabActivity extends AppCompatActivity {
                         MatchState current = host.getOrLoadMatchState();
                         host.getDbHandler().confirmAndCommitMatchStats(current.matchUuid, false);
                         host.refreshAllTabs();
+                        CricketAnimations.showCalloutBanner(host, "OFFICIAL RESULT CONFIRMED", 0xFF1E7E34, 0xFFFFFFFF);
                         Snackbar.make(scrollView, "Match Confirmed & Career Stats Updated",
                                 Snackbar.LENGTH_SHORT).show();
                     }

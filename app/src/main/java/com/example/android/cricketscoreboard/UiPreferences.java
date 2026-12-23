@@ -22,6 +22,7 @@ public final class UiPreferences {
     public static final String KEY_ACCENT_PALETTE = "accent_palette";
     public static final String KEY_LAYOUT_DENSITY = "layout_density";
     public static final String KEY_SCORER_HAPTICS = "scorer_haptics";
+    public static final String KEY_ANIMATIONS_ENABLED = "animations_enabled";
     public static final String KEY_SHOW_BALL_SNACKBAR = "show_ball_snackbar";
     public static final String KEY_SKIP_SPLASH = "skip_splash";
 
@@ -143,6 +144,14 @@ public final class UiPreferences {
 
     public void setScorerHapticsEnabled(boolean enabled) {
         prefs.edit().putBoolean(KEY_SCORER_HAPTICS, enabled).apply();
+    }
+
+    public boolean isAnimationsEnabled() {
+        return prefs.getBoolean(KEY_ANIMATIONS_ENABLED, true);
+    }
+
+    public void setAnimationsEnabled(boolean enabled) {
+        prefs.edit().putBoolean(KEY_ANIMATIONS_ENABLED, enabled).apply();
     }
 
     public boolean isShowBallSnackbarEnabled() {

@@ -15,6 +15,7 @@ import android.widget.Button;
 import android.widget.TextView;
 import android.widget.Toast;
 
+import com.example.android.cricketscoreboard.CricketAnimations;
 import com.example.android.cricketscoreboard.DatabaseHandler;
 import com.example.android.cricketscoreboard.R;
 import com.example.android.cricketscoreboard.UiSettingsDialog;
@@ -158,6 +159,9 @@ public class LandingPageActivity extends AppCompatActivity {
             if (tabMatches != null) tabMatches.setVisibility(id == R.id.nav_matches ? View.VISIBLE : View.GONE);
             if (tabClub != null) tabClub.setVisibility(id == R.id.nav_club ? View.VISIBLE : View.GONE);
             if (tabAccount != null) tabAccount.setVisibility(id == R.id.nav_account ? View.VISIBLE : View.GONE);
+            View activeTab = id == R.id.nav_matches ? tabMatches
+                    : (id == R.id.nav_club ? tabClub : (id == R.id.nav_account ? tabAccount : tabHome));
+            CricketAnimations.animateTabReveal(activeTab);
             if (headerTitle != null) {
                 if (id == R.id.nav_matches) headerTitle.setText("Matches");
                 else if (id == R.id.nav_club) headerTitle.setText("Club");

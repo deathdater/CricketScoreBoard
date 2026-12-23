@@ -64,6 +64,11 @@ public final class UiSettingsDialog {
         CheckBox hapticsBox = view.findViewById(R.id.pref_scorer_haptics);
         hapticsBox.setChecked(prefs.isScorerHapticsEnabled());
 
+        CheckBox animationsBox = view.findViewById(R.id.pref_animations_enabled);
+        if (animationsBox != null) {
+            animationsBox.setChecked(prefs.isAnimationsEnabled());
+        }
+
         CheckBox skipSplashBox = view.findViewById(R.id.pref_skip_splash);
         skipSplashBox.setChecked(prefs.isSkipSplashEnabled());
 
@@ -99,6 +104,9 @@ public final class UiSettingsDialog {
                     prefs.setAccentPalette(newAccent);
                     prefs.setLayoutDensity(newDensity);
                     prefs.setScorerHapticsEnabled(hapticsBox.isChecked());
+                    if (animationsBox != null) {
+                        prefs.setAnimationsEnabled(animationsBox.isChecked());
+                    }
                     prefs.setSkipSplashEnabled(skipSplashBox.isChecked());
                     prefs.setThemeMode(newTheme);
 

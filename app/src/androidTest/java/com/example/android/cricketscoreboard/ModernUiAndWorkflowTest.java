@@ -65,23 +65,27 @@ public class ModernUiAndWorkflowTest {
         assertEquals(UiPreferences.AccentPalette.TURF_GREEN, prefs.getAccentPalette());
         assertEquals(UiPreferences.LayoutDensity.STANDARD, prefs.getLayoutDensity());
         assertTrue(prefs.isScorerHapticsEnabled());
+        assertTrue(prefs.isAnimationsEnabled());
         assertFalse(prefs.isSkipSplashEnabled());
 
         prefs.setAccentPalette(UiPreferences.AccentPalette.STADIUM_BLUE);
         prefs.setLayoutDensity(UiPreferences.LayoutDensity.COMFORTABLE);
         prefs.setScorerHapticsEnabled(false);
+        prefs.setAnimationsEnabled(false);
         prefs.setSkipSplashEnabled(true);
 
         UiPreferences reloaded = UiPreferences.get(context);
         assertEquals(UiPreferences.AccentPalette.STADIUM_BLUE, reloaded.getAccentPalette());
         assertEquals(UiPreferences.LayoutDensity.COMFORTABLE, reloaded.getLayoutDensity());
         assertFalse(reloaded.isScorerHapticsEnabled());
+        assertFalse(reloaded.isAnimationsEnabled());
         assertTrue(reloaded.isSkipSplashEnabled());
 
         reloaded.resetToDefaults();
         assertEquals(UiPreferences.AccentPalette.TURF_GREEN, reloaded.getAccentPalette());
         assertEquals(UiPreferences.LayoutDensity.STANDARD, reloaded.getLayoutDensity());
         assertTrue(reloaded.isScorerHapticsEnabled());
+        assertTrue(reloaded.isAnimationsEnabled());
         assertFalse(reloaded.isSkipSplashEnabled());
     }
 
