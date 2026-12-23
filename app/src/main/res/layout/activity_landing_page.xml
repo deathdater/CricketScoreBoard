@@ -1,265 +1,366 @@
 <?xml version="1.0" encoding="utf-8"?>
-<ScrollView xmlns:android="http://schemas.android.com/apk/res/android"
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:app="http://schemas.android.com/apk/res-auto"
     xmlns:tools="http://schemas.android.com/tools"
     android:id="@+id/activity_landing_page"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
     android:background="@color/Color_Background"
-    android:fillViewport="true"
-    android:paddingLeft="20dp"
-    android:paddingTop="18dp"
-    android:paddingRight="20dp"
-    android:paddingBottom="28dp"
+    android:orientation="vertical"
     tools:context="com.example.android.cricketscoreboard.views.LandingPageActivity">
 
-    <LinearLayout
+    <ScrollView
+        android:layout_width="match_parent"
+        android:layout_height="0dp"
+        android:layout_weight="1"
+        android:fillViewport="true">
+
+        <FrameLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:paddingLeft="20dp"
+            android:paddingTop="20dp"
+            android:paddingRight="20dp"
+            android:paddingBottom="24dp">
+
+            <!-- TAB 1: HOME (Calm, minimal, focused on match scoring) -->
+            <LinearLayout
+                android:id="@+id/tab_home_container"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="vertical"
+                android:visibility="visible">
+
+                <LinearLayout
+                    android:id="@+id/dashboard_summary_card"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginBottom="28dp"
+                    android:background="@drawable/bg_scoreboard_header"
+                    android:orientation="vertical">
+
+                    <TextView
+                        android:id="@+id/dashboard_summary_title"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:fontFamily="sans-serif-medium"
+                        android:letterSpacing="-0.02"
+                        android:text="Pavilion Hub"
+                        android:textColor="@color/colorOnSurfaceHeader"
+                        android:textSize="24sp"
+                        android:textStyle="bold" />
+
+                    <TextView
+                        android:id="@+id/dashboard_summary_subtitle"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="8dp"
+                        android:lineSpacingExtra="3dp"
+                        android:text="Tap to manage Firebase Cloud Sync &amp; Backup"
+                        android:textColor="@color/colorOnSurfaceHeader"
+                        android:textSize="13sp" />
+                </LinearLayout>
+
+                <TextView
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginBottom="10dp"
+                    android:text="START SCORING"
+                    android:textAppearance="@style/TextAppearance.Cricket.SectionTitle" />
+
+                <Button
+                    android:id="@+id/startMatch_btn"
+                    style="@style/Widget.Cricket.PrimaryButton"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginBottom="10dp"
+                    android:minHeight="58dp"
+                    android:onClick="startMatch"
+                    android:text="Start New Match"
+                    android:textColor="@color/colorOnPrimary"
+                    app:backgroundTint="?attr/colorPrimary" />
+
+                <Button
+                    android:id="@+id/quickScorer_btn"
+                    style="@style/Widget.Cricket.DashboardTile"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginBottom="28dp"
+                    android:minHeight="54dp"
+                    android:text="Quick Live Scorer" />
+
+                <TextView
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginBottom="10dp"
+                    android:text="QUICK ACCESS"
+                    android:textAppearance="@style/TextAppearance.Cricket.SectionTitle" />
+
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:orientation="horizontal">
+
+                    <Button
+                        android:id="@+id/viewMatchSummary_btn"
+                        style="@style/Widget.Cricket.DashboardTile"
+                        android:layout_width="0dp"
+                        android:layout_height="wrap_content"
+                        android:layout_marginEnd="6dp"
+                        android:layout_weight="1"
+                        android:minHeight="54dp"
+                        android:text="Match Center" />
+
+                    <Button
+                        android:id="@+id/setRules_btn"
+                        style="@style/Widget.Cricket.DashboardTile"
+                        android:layout_width="0dp"
+                        android:layout_height="wrap_content"
+                        android:layout_marginStart="6dp"
+                        android:layout_weight="1"
+                        android:minHeight="54dp"
+                        android:text="Cricket Rules" />
+                </LinearLayout>
+            </LinearLayout>
+
+            <!-- TAB 2: MATCHES & COMPETITIONS -->
+            <LinearLayout
+                android:id="@+id/tab_matches_container"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="vertical"
+                android:visibility="gone">
+
+                <TextView
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginBottom="14dp"
+                    android:text="MATCHES &amp; COMPETITIONS"
+                    android:textAppearance="@style/TextAppearance.Cricket.SectionTitle" />
+
+                <Button
+                    android:id="@+id/scheduleMatch_btn"
+                    style="@style/Widget.Cricket.DashboardTile"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginBottom="10dp"
+                    android:gravity="start|center_vertical"
+                    android:minHeight="56dp"
+                    android:onClick="scheduleMatches"
+                    android:paddingLeft="18dp"
+                    android:paddingRight="18dp"
+                    android:text="@string/schedule_match_string" />
+
+                <Button
+                    android:id="@+id/btn_open_tournament_manager"
+                    style="@style/Widget.Cricket.DashboardTile"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginBottom="10dp"
+                    android:gravity="start|center_vertical"
+                    android:minHeight="56dp"
+                    android:paddingLeft="18dp"
+                    android:paddingRight="18dp"
+                    android:text="Tournaments &amp; Points Tables" />
+
+                <Button
+                    android:id="@+id/btn_open_auction_console"
+                    style="@style/Widget.Cricket.DashboardTile"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginBottom="10dp"
+                    android:gravity="start|center_vertical"
+                    android:minHeight="56dp"
+                    android:paddingLeft="18dp"
+                    android:paddingRight="18dp"
+                    android:text="League Auctions" />
+
+                <Button
+                    android:id="@+id/btn_open_ai_commentary"
+                    style="@style/Widget.Cricket.DashboardTile"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:gravity="start|center_vertical"
+                    android:minHeight="56dp"
+                    android:paddingLeft="18dp"
+                    android:paddingRight="18dp"
+                    android:text="Offline AI Commentary" />
+            </LinearLayout>
+
+            <!-- TAB 3: CLUB & ROSTER -->
+            <LinearLayout
+                android:id="@+id/tab_club_container"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="vertical"
+                android:visibility="gone">
+
+                <TextView
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginBottom="14dp"
+                    android:text="CLUB ROSTER &amp; VENUES"
+                    android:textAppearance="@style/TextAppearance.Cricket.SectionTitle" />
+
+                <Button
+                    android:id="@+id/teamDetails_btn"
+                    style="@style/Widget.Cricket.DashboardTile"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginBottom="10dp"
+                    android:gravity="start|center_vertical"
+                    android:minHeight="56dp"
+                    android:onClick="teamDetails"
+                    android:paddingLeft="18dp"
+                    android:paddingRight="18dp"
+                    android:text="@string/team_details_string" />
+
+                <Button
+                    android:id="@+id/playerDetails_btn"
+                    style="@style/Widget.Cricket.DashboardTile"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginBottom="10dp"
+                    android:gravity="start|center_vertical"
+                    android:minHeight="56dp"
+                    android:paddingLeft="18dp"
+                    android:paddingRight="18dp"
+                    android:text="@string/player_details_string" />
+
+                <Button
+                    android:id="@+id/groundDetails_btn"
+                    style="@style/Widget.Cricket.DashboardTile"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginBottom="10dp"
+                    android:gravity="start|center_vertical"
+                    android:minHeight="56dp"
+                    android:onClick="groundDetails"
+                    android:paddingLeft="18dp"
+                    android:paddingRight="18dp"
+                    android:text="@string/ground_details_string" />
+
+                <Button
+                    android:id="@+id/btn_open_platform_hub"
+                    style="@style/Widget.Cricket.DashboardTile"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:gravity="start|center_vertical"
+                    android:minHeight="56dp"
+                    android:paddingLeft="18dp"
+                    android:paddingRight="18dp"
+                    android:text="Club Discovery &amp; Governance" />
+            </LinearLayout>
+
+            <!-- TAB 4: ACCOUNT & TOOLS -->
+            <LinearLayout
+                android:id="@+id/tab_account_container"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="vertical"
+                android:visibility="gone">
+
+                <TextView
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginBottom="14dp"
+                    android:text="ACCOUNT &amp; CLOUD SYNC"
+                    android:textAppearance="@style/TextAppearance.Cricket.SectionTitle" />
+
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginBottom="20dp"
+                    android:background="@drawable/rectangle"
+                    android:orientation="vertical"
+                    android:padding="18dp">
+
+                    <TextView
+                        android:id="@+id/account_status_title"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:text="Offline Guest"
+                        android:textColor="@color/colorTextPrimary"
+                        android:textSize="17sp"
+                        android:textStyle="bold" />
+
+                    <TextView
+                        android:id="@+id/account_status_subtitle"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="4dp"
+                        android:text="Sign in to sync clubs, rosters, and matches with Firebase."
+                        android:textColor="@color/colorTextSecondary"
+                        android:textSize="13sp" />
+
+                    <Button
+                        android:id="@+id/btn_account_auth_action"
+                        style="@style/Widget.Cricket.PrimaryButton"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="16dp"
+                        android:minHeight="48dp"
+                        android:text="Sign In / Create Account"
+                        app:backgroundTint="?attr/colorPrimary" />
+
+                    <Button
+                        android:id="@+id/btn_account_cloud_sync"
+                        style="@style/Widget.Cricket.OutlinedButton"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="8dp"
+                        android:minHeight="48dp"
+                        android:text="Cloud Sync &amp; Backup Settings" />
+                </LinearLayout>
+
+                <TextView
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginBottom="10dp"
+                    android:text="WORKSPACE &amp; QA"
+                    android:textAppearance="@style/TextAppearance.Cricket.SectionTitle" />
+
+                <Button
+                    android:id="@+id/btn_open_role_onboarding"
+                    style="@style/Widget.Cricket.DashboardTile"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginBottom="10dp"
+                    android:gravity="start|center_vertical"
+                    android:minHeight="56dp"
+                    android:paddingLeft="18dp"
+                    android:paddingRight="18dp"
+                    android:text="Choose Role &amp; Profile" />
+
+                <Button
+                    android:id="@+id/btn_open_rules_qa_lab"
+                    style="@style/Widget.Cricket.DashboardTile"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:gravity="start|center_vertical"
+                    android:minHeight="56dp"
+                    android:paddingLeft="18dp"
+                    android:paddingRight="18dp"
+                    android:text="Cricket Rules QA Lab" />
+            </LinearLayout>
+
+        </FrameLayout>
+    </ScrollView>
+
+    <View
+        android:layout_width="match_parent"
+        android:layout_height="1dp"
+        android:background="@color/colorDivider" />
+
+    <com.google.android.material.bottomnavigation.BottomNavigationView
+        android:id="@+id/bottom_navigation"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:orientation="vertical">
+        android:background="@color/colorSurface"
+        app:elevation="0dp"
+        app:itemIconTint="@color/colorPrimary"
+        app:itemTextColor="@color/colorTextSecondary"
+        app:labelVisibilityMode="labeled"
+        app:menu="@menu/menu_bottom_nav" />
 
-        <!-- Obsidian Workspace & Cloud Sync Summary Card -->
-        <LinearLayout
-            android:id="@+id/dashboard_summary_card"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginBottom="20dp"
-            android:background="@drawable/bg_scoreboard_header"
-            android:orientation="vertical">
-
-            <TextView
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:fontFamily="sans-serif-medium"
-                android:letterSpacing="-0.02"
-                android:text="Pavilion Hub"
-                android:textColor="@color/colorOnSurfaceHeader"
-                android:textSize="22sp"
-                android:textStyle="bold" />
-
-            <TextView
-                android:id="@+id/dashboard_summary_subtitle"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="6dp"
-                android:text="Tap to manage Firebase Cloud Sync &amp; Backup"
-                android:textColor="@color/colorOnSurfaceHeader"
-                android:textSize="13sp" />
-        </LinearLayout>
-
-        <!-- Primary Match Actions -->
-        <TextView
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginBottom="8dp"
-            android:text="MATCH OPERATIONS"
-            android:textAppearance="@style/TextAppearance.Cricket.SectionTitle" />
-
-        <LinearLayout
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginBottom="20dp"
-            android:orientation="horizontal">
-
-            <Button
-                android:id="@+id/startMatch_btn"
-                style="@style/Widget.Cricket.PrimaryButton"
-                android:layout_width="0dp"
-                android:layout_height="wrap_content"
-                android:layout_marginEnd="6dp"
-                android:layout_weight="1"
-                android:minHeight="60dp"
-                android:onClick="startMatch"
-                android:text="Match Setup Wizard"
-                android:textColor="@color/colorOnPrimary"
-                app:backgroundTint="?attr/colorPrimary" />
-
-            <Button
-                android:id="@+id/quickScorer_btn"
-                style="@style/Widget.Cricket.DashboardTile"
-                android:layout_width="0dp"
-                android:layout_height="wrap_content"
-                android:layout_marginStart="6dp"
-                android:layout_weight="1"
-                android:minHeight="60dp"
-                android:text="Quick Live Scorer" />
-        </LinearLayout>
-
-        <!-- Platform, Roles, AI & Competitions -->
-        <TextView
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginBottom="8dp"
-            android:text="PLATFORM &amp; INTELLIGENCE"
-            android:textAppearance="@style/TextAppearance.Cricket.SectionTitle" />
-
-        <LinearLayout
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginBottom="8dp"
-            android:orientation="horizontal">
-
-            <Button
-                android:id="@+id/btn_open_role_onboarding"
-                style="@style/Widget.Cricket.DashboardTile"
-                android:layout_width="0dp"
-                android:layout_height="wrap_content"
-                android:layout_marginEnd="6dp"
-                android:layout_weight="1"
-                android:text="Choose Role" />
-
-            <Button
-                android:id="@+id/btn_open_platform_hub"
-                style="@style/Widget.Cricket.DashboardTile"
-                android:layout_width="0dp"
-                android:layout_height="wrap_content"
-                android:layout_marginStart="6dp"
-                android:layout_weight="1"
-                android:text="Club Discovery" />
-        </LinearLayout>
-
-        <LinearLayout
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginBottom="8dp"
-            android:orientation="horizontal">
-
-            <Button
-                android:id="@+id/btn_open_ai_commentary"
-                style="@style/Widget.Cricket.DashboardTile"
-                android:layout_width="0dp"
-                android:layout_height="wrap_content"
-                android:layout_marginEnd="6dp"
-                android:layout_weight="1"
-                android:text="Offline AI Comm" />
-
-            <Button
-                android:id="@+id/btn_open_auction_console"
-                style="@style/Widget.Cricket.DashboardTile"
-                android:layout_width="0dp"
-                android:layout_height="wrap_content"
-                android:layout_marginStart="6dp"
-                android:layout_weight="1"
-                android:text="League Auctions" />
-        </LinearLayout>
-
-        <LinearLayout
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginBottom="20dp"
-            android:orientation="horizontal">
-
-            <Button
-                android:id="@+id/btn_open_tournament_manager"
-                style="@style/Widget.Cricket.DashboardTile"
-                android:layout_width="0dp"
-                android:layout_height="wrap_content"
-                android:layout_marginEnd="6dp"
-                android:layout_weight="1"
-                android:text="Tournaments" />
-
-            <Button
-                android:id="@+id/btn_open_rules_qa_lab"
-                style="@style/Widget.Cricket.DashboardTile"
-                android:layout_width="0dp"
-                android:layout_height="wrap_content"
-                android:layout_marginStart="6dp"
-                android:layout_weight="1"
-                android:text="Rules QA Lab" />
-        </LinearLayout>
-
-        <!-- Club Management -->
-        <TextView
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginBottom="8dp"
-            android:text="CLUB ROSTER &amp; VENUES"
-            android:textAppearance="@style/TextAppearance.Cricket.SectionTitle" />
-
-        <LinearLayout
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginBottom="8dp"
-            android:orientation="horizontal">
-
-            <Button
-                android:id="@+id/teamDetails_btn"
-                style="@style/Widget.Cricket.DashboardTile"
-                android:layout_width="0dp"
-                android:layout_height="wrap_content"
-                android:layout_marginEnd="6dp"
-                android:layout_weight="1"
-                android:onClick="teamDetails"
-                android:text="@string/team_details_string" />
-
-            <Button
-                android:id="@+id/playerDetails_btn"
-                style="@style/Widget.Cricket.DashboardTile"
-                android:layout_width="0dp"
-                android:layout_height="wrap_content"
-                android:layout_marginStart="6dp"
-                android:layout_weight="1"
-                android:text="@string/player_details_string" />
-        </LinearLayout>
-
-        <LinearLayout
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginBottom="20dp"
-            android:orientation="horizontal">
-
-            <Button
-                android:id="@+id/groundDetails_btn"
-                style="@style/Widget.Cricket.DashboardTile"
-                android:layout_width="0dp"
-                android:layout_height="wrap_content"
-                android:layout_marginEnd="6dp"
-                android:layout_weight="1"
-                android:onClick="groundDetails"
-                android:text="@string/ground_details_string" />
-
-            <Button
-                android:id="@+id/scheduleMatch_btn"
-                style="@style/Widget.Cricket.DashboardTile"
-                android:layout_width="0dp"
-                android:layout_height="wrap_content"
-                android:layout_marginStart="6dp"
-                android:layout_weight="1"
-                android:onClick="scheduleMatches"
-                android:text="@string/schedule_match_string" />
-        </LinearLayout>
-
-        <!-- Analysis & Rules -->
-        <TextView
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginBottom="8dp"
-            android:text="SCORECARDS &amp; PLAYING CONDITIONS"
-            android:textAppearance="@style/TextAppearance.Cricket.SectionTitle" />
-
-        <LinearLayout
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:orientation="horizontal">
-
-            <Button
-                android:id="@+id/viewMatchSummary_btn"
-                style="@style/Widget.Cricket.DashboardTile"
-                android:layout_width="0dp"
-                android:layout_height="wrap_content"
-                android:layout_marginEnd="6dp"
-                android:layout_weight="1"
-                android:text="Match Center &amp; AI" />
-
-            <Button
-                android:id="@+id/setRules_btn"
-                style="@style/Widget.Cricket.DashboardTile"
-                android:layout_width="0dp"
-                android:layout_height="wrap_content"
-                android:layout_marginStart="6dp"
-                android:layout_weight="1"
-                android:text="Cricket Rules Studio" />
-        </LinearLayout>
-
-    </LinearLayout>
-</ScrollView>
+</LinearLayout>

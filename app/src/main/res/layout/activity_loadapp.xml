@@ -1,12 +1,10 @@
 <?xml version="1.0" encoding="utf-8"?>
 <FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
     xmlns:tools="http://schemas.android.com/tools"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
     android:background="@color/Color_Background"
-    android:clickable="true"
-    android:focusable="true"
-    android:onClick="mainScreen"
     android:padding="28dp"
     tools:context="com.example.android.cricketscoreboard.views.LoadAppActivity">
 
@@ -37,34 +35,36 @@
             android:textStyle="bold" />
 
         <TextView
+            android:id="@+id/welcome_subtitle_text"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginTop="10dp"
             android:gravity="center"
             android:lineSpacingExtra="4dp"
-            android:text="Precision ball-by-ball scoring, configurable cricket rules, club governance, and offline-first sync."
+            android:text="Precision ball-by-ball scoring, configurable cricket rules, and club operations."
             android:textColor="@color/colorTextSecondary"
             android:textSize="15sp" />
 
         <Button
-            android:id="@+id/btn_welcome_continue"
+            android:id="@+id/btn_welcome_sign_in"
             style="@style/Widget.Cricket.PrimaryButton"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginTop="36dp"
             android:minHeight="54dp"
-            android:onClick="mainScreen"
-            android:text="Continue" />
+            android:onClick="openSignIn"
+            android:text="Sign In / Create Account"
+            app:backgroundTint="?attr/colorPrimary" />
 
         <Button
-            android:id="@+id/btn_welcome_onboard"
+            android:id="@+id/btn_welcome_continue"
             style="@style/Widget.Cricket.OutlinedButton"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginTop="10dp"
             android:minHeight="52dp"
-            android:onClick="openOnboarding"
-            android:text="Choose Role &amp; Onboard" />
+            android:onClick="mainScreen"
+            android:text="Continue Offline" />
     </LinearLayout>
 
     <TextView
@@ -75,7 +75,7 @@
         android:layout_marginBottom="12dp"
         android:gravity="center"
         android:keepScreenOn="true"
-        android:text="Works completely offline • Cloud Sync optional"
+        android:text="Works completely offline • Firebase Cloud Sync optional"
         android:textColor="@color/colorTextMuted"
         android:textSize="12sp" />
 

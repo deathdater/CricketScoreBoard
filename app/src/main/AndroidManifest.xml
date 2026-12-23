@@ -26,6 +26,10 @@
             </intent-filter>
         </activity>
         <activity
+            android:name=".views.AuthActivity"
+            android:label="Sign In"
+            android:parentActivityName=".views.LoadAppActivity" />
+        <activity
             android:name=".views.LandingPageActivity"
             android:label="@string/app_name" />
         <activity

@@ -20,6 +20,10 @@ import com.example.android.cricketscoreboard.R;
 import com.example.android.cricketscoreboard.UiSettingsDialog;
 import com.example.android.cricketscoreboard.sync.CloudSyncDialog;
 import com.example.android.cricketscoreboard.sync.SyncPreferences;
+import com.google.android.material.bottomnavigation.BottomNavigationView;
+import com.google.firebase.FirebaseApp;
+import com.google.firebase.auth.FirebaseAuth;
+import com.google.firebase.auth.FirebaseUser;
 
 import java.util.List;
 import java.util.Locale;
@@ -108,7 +112,63 @@ public class LandingPageActivity extends AppCompatActivity {
                     startActivity(new Intent(LandingPageActivity.this, CricketRulesLabActivity.class)));
         }
 
+        Button accountCloudSyncBtn = findViewById(R.id.btn_account_cloud_sync);
+        if (accountCloudSyncBtn != null) {
+            accountCloudSyncBtn.setOnClickListener(v ->
+                    CloudSyncDialog.show(LandingPageActivity.this, this::refreshClubSummaryBanner));
+        }
+
+        Button accountAuthBtn = findViewById(R.id.btn_account_auth_action);
+        if (accountAuthBtn != null) {
+            accountAuthBtn.setOnClickListener(v -> handleAccountAuthAction());
+        }
+
+        setupBottomNavigation();
         refreshClubSummaryBanner();
+    }
+
+    private void setupBottomNavigation() {
+        BottomNavigationView bottomNav = findViewById(R.id.bottom_navigation);
+        View tabHome = findViewById(R.id.tab_home_container);
+        View tabMatches = findViewById(R.id.tab_matches_container);
+        View tabClub = findViewById(R.id.tab_club_container);
+        View tabAccount = findViewById(R.id.tab_account_container);
+        if (bottomNav == null) {
+            return;
+        }
+        bottomNav.setOnItemSelectedListener(item -> {
+            int id = item.getItemId();
+            if (tabHome != null) tabHome.setVisibility(id == R.id.nav_home ? View.VISIBLE : View.GONE);
+            if (tabMatches != null) tabMatches.setVisibility(id == R.id.nav_matches ? View.VISIBLE : View.GONE);
+            if (tabClub != null) tabClub.setVisibility(id == R.id.nav_club ? View.VISIBLE : View.GONE);
+            if (tabAccount != null) tabAccount.setVisibility(id == R.id.nav_account ? View.VISIBLE : View.GONE);
+            return true;
+        });
+    }
+
+    private void handleAccountAuthAction() {
+        FirebaseUser current = getSignedInUser();
+        if (current != null) {
+            try {
+                FirebaseAuth.getInstance().signOut();
+                Toast.makeText(this, "Signed out. Offline mode active.", Toast.LENGTH_SHORT).show();
+            } catch (Exception ignored) {
+            }
+            refreshClubSummaryBanner();
+        } else {
+            startActivity(new Intent(this, AuthActivity.class));
+        }
+    }
+
+    private FirebaseUser getSignedInUser() {
+        try {
+            if (FirebaseApp.getApps(this).isEmpty()) {
+                FirebaseApp.initializeApp(this);
+            }
+            return FirebaseAuth.getInstance().getCurrentUser();
+        } catch (Exception e) {
+            return null;
+        }
     }
 
     private void openPlatformWorkspace(int workspaceIndex) {
@@ -144,6 +204,23 @@ public class LandingPageActivity extends AppCompatActivity {
             subtitle.setText(String.format(Locale.US,
                     "Role: %s  •  %d Teams  •  %d Players  •  %d Scheduled Matches%s",
                     activeRole, teamCount, playerCount, schedules, syncBadge));
+
+            TextView accountTitle = findViewById(R.id.account_status_title);
+            TextView accountSubtitle = findViewById(R.id.account_status_subtitle);
+            Button accountAuthBtn = findViewById(R.id.btn_account_auth_action);
+            FirebaseUser user = getSignedInUser();
+            if (accountTitle != null && accountSubtitle != null && accountAuthBtn != null) {
+                if (user != null) {
+                    String email = user.getEmail() != null ? user.getEmail() : "Signed In";
+                    accountTitle.setText(email);
+                    accountSubtitle.setText("Active role: " + activeRole + " • Firebase Auth verified");
+                    accountAuthBtn.setText("Sign Out");
+                } else {
+                    accountTitle.setText("Offline Guest");
+                    accountSubtitle.setText("Sign in to sync clubs, rosters, and matches with Firebase.");
+                    accountAuthBtn.setText("Sign In / Create Account");
+                }
+            }
         } catch (Exception e) {
             Log.v("LandingPageActivity", "Summary banner refresh failed: " + e);
         }
