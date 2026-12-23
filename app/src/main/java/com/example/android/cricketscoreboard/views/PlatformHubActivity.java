@@ -62,6 +62,8 @@ import java.util.Map;
  */
 public class PlatformHubActivity extends AppCompatActivity {
 
+    public static final String EXTRA_INITIAL_WORKSPACE = "extra_initial_workspace";
+
     private static final String[] WORKSPACES = new String[]{
             "SuperAdmin — Global Governance",
             "ClubAdmin — Club & Memberships",
@@ -105,7 +107,12 @@ public class PlatformHubActivity extends AppCompatActivity {
         if (subtitle != null) {
             subtitle.setText(firebaseClient.getConnectionStatusLabel());
         }
-        renderWorkspace(0);
+        int initialWorkspace = getIntent() != null
+                ? getIntent().getIntExtra(EXTRA_INITIAL_WORKSPACE, 0) : 0;
+        if (initialWorkspace < 0 || initialWorkspace >= WORKSPACES.length) {
+            initialWorkspace = 0;
+        }
+        selectWorkspace(initialWorkspace);
     }
 
     private void initServices() {

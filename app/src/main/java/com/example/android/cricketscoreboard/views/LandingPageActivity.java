@@ -70,7 +70,39 @@ public class LandingPageActivity extends AppCompatActivity {
                     CloudSyncDialog.show(LandingPageActivity.this, this::refreshClubSummaryBanner));
         }
 
+        Button quickScorerBtn = findViewById(R.id.quickScorer_btn);
+        if (quickScorerBtn != null) {
+            quickScorerBtn.setOnClickListener(v ->
+                    startActivity(new Intent(LandingPageActivity.this, ScorerPadActivity.class)));
+        }
+
+        Button platformHubBtn = findViewById(R.id.btn_open_platform_hub);
+        if (platformHubBtn != null) {
+            platformHubBtn.setOnClickListener(v -> openPlatformWorkspace(0));
+        }
+
+        Button aiCommBtn = findViewById(R.id.btn_open_ai_commentary);
+        if (aiCommBtn != null) {
+            aiCommBtn.setOnClickListener(v -> openPlatformWorkspace(3));
+        }
+
+        Button auctionBtn = findViewById(R.id.btn_open_auction_console);
+        if (auctionBtn != null) {
+            auctionBtn.setOnClickListener(v -> openPlatformWorkspace(4));
+        }
+
+        Button tournamentBtn = findViewById(R.id.btn_open_tournament_manager);
+        if (tournamentBtn != null) {
+            tournamentBtn.setOnClickListener(v -> openPlatformWorkspace(5));
+        }
+
         refreshClubSummaryBanner();
+    }
+
+    private void openPlatformWorkspace(int workspaceIndex) {
+        Intent intent = new Intent(LandingPageActivity.this, PlatformHubActivity.class);
+        intent.putExtra(PlatformHubActivity.EXTRA_INITIAL_WORKSPACE, workspaceIndex);
+        startActivity(intent);
     }
 
     @Override
@@ -334,7 +366,7 @@ public class LandingPageActivity extends AppCompatActivity {
         startActivity(intent);
     }
     public void startMatch(View view){
-        Intent intent = new Intent(LandingPageActivity.this,ScorerPadActivity.class);
+        Intent intent = new Intent(LandingPageActivity.this, MatchSetupWizardActivity.class);
         startActivity(intent);
     }
 }

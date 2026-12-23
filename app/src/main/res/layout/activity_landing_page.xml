@@ -46,24 +46,110 @@
                 android:textSize="13sp" />
         </LinearLayout>
 
-        <!-- Primary Action: Start Live Match -->
-        <Button
-            android:id="@+id/startMatch_btn"
-            style="@style/Widget.Cricket.PrimaryButton"
+        <!-- Primary Actions: Validated Match Setup Wizard & Quick Live Scorer -->
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginBottom="@dimen/space_md"
+            android:orientation="horizontal">
+
+            <Button
+                android:id="@+id/startMatch_btn"
+                style="@style/Widget.Cricket.PrimaryButton"
+                android:layout_width="0dp"
+                android:layout_height="match_parent"
+                android:layout_marginEnd="6dp"
+                android:layout_weight="1"
+                android:drawableTop="@drawable/finish_flag_2"
+                android:drawablePadding="4dp"
+                android:minHeight="88dp"
+                android:onClick="startMatch"
+                android:paddingTop="10dp"
+                android:paddingBottom="10dp"
+                android:text="Match Setup Wizard"
+                android:textColor="@color/colorOnPrimary"
+                android:textSize="14sp"
+                android:textStyle="bold"
+                app:backgroundTint="?attr/colorPrimary" />
+
+            <Button
+                android:id="@+id/quickScorer_btn"
+                style="@style/Widget.Cricket.OutlinedButton"
+                android:layout_width="0dp"
+                android:layout_height="match_parent"
+                android:layout_marginStart="6dp"
+                android:layout_weight="1"
+                android:drawableTop="@drawable/cricket"
+                android:drawablePadding="4dp"
+                android:minHeight="88dp"
+                android:paddingTop="10dp"
+                android:paddingBottom="10dp"
+                android:text="Quick Live Scorer"
+                android:textSize="14sp"
+                android:textStyle="bold" />
+        </LinearLayout>
+
+        <!-- Global Cricket Platform Section -->
+        <TextView
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginBottom="@dimen/space_sm"
-            android:drawableTop="@drawable/finish_flag_2"
-            android:drawablePadding="4dp"
-            android:minHeight="88dp"
-            android:onClick="startMatch"
-            android:paddingTop="10dp"
-            android:paddingBottom="10dp"
-            android:text="@string/start_match_string"
-            android:textColor="@color/colorOnPrimary"
-            android:textSize="16sp"
-            android:textStyle="bold"
-            app:backgroundTint="?attr/colorPrimary" />
+            android:text="Global Platform: Roles, AI, Auctions &amp; Tournaments"
+            android:textAppearance="@style/TextAppearance.Cricket.SectionTitle" />
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginBottom="@dimen/space_sm"
+            android:orientation="horizontal">
+
+            <Button
+                android:id="@+id/btn_open_platform_hub"
+                style="@style/Widget.Cricket.DashboardTile"
+                android:layout_width="0dp"
+                android:layout_height="match_parent"
+                android:layout_marginEnd="6dp"
+                android:layout_weight="1"
+                android:minHeight="68dp"
+                android:text="Roles &amp; Club Discovery" />
+
+            <Button
+                android:id="@+id/btn_open_ai_commentary"
+                style="@style/Widget.Cricket.DashboardTile"
+                android:layout_width="0dp"
+                android:layout_height="match_parent"
+                android:layout_marginStart="6dp"
+                android:layout_weight="1"
+                android:minHeight="68dp"
+                android:text="Offline AI Commentary" />
+        </LinearLayout>
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginBottom="@dimen/space_md"
+            android:orientation="horizontal">
+
+            <Button
+                android:id="@+id/btn_open_auction_console"
+                style="@style/Widget.Cricket.DashboardTile"
+                android:layout_width="0dp"
+                android:layout_height="match_parent"
+                android:layout_marginEnd="6dp"
+                android:layout_weight="1"
+                android:minHeight="68dp"
+                android:text="League Auctions" />
+
+            <Button
+                android:id="@+id/btn_open_tournament_manager"
+                style="@style/Widget.Cricket.DashboardTile"
+                android:layout_width="0dp"
+                android:layout_height="match_parent"
+                android:layout_marginStart="6dp"
+                android:layout_weight="1"
+                android:minHeight="68dp"
+                android:text="Tournaments &amp; NRR" />
+        </LinearLayout>
 
         <TextView
             android:layout_width="match_parent"
@@ -162,7 +248,7 @@
                 android:layout_weight="1"
                 android:drawableTop="@drawable/match_summary"
                 android:drawablePadding="8dp"
-                android:text="@string/viewMatchSummary_string" />
+                android:text="Match Center &amp; AI" />
 
             <Button
                 android:id="@+id/setRules_btn"
@@ -174,7 +260,7 @@
                 android:layout_weight="1"
                 android:drawableTop="@drawable/checklist"
                 android:drawablePadding="8dp"
-                android:text="@string/set_rules_string" />
+                android:text="Cricket Rules Studio" />
         </LinearLayout>
 
     </LinearLayout>
