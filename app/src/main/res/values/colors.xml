@@ -1,59 +1,59 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <!-- Core Brand Palette (Light — Turf Green & Cricket Crimson) -->
-    <color name="colorPrimary">#1B5E20</color>
-    <color name="colorPrimaryDark">#0D3B10</color>
-    <color name="colorPrimaryVariant">#2E7D32</color>
+    <!-- Pavilion Precision Palette — Light Appearance (Alabaster & Midnight Navy) -->
+    <color name="colorPrimary">#1C3D5A</color>
+    <color name="colorPrimaryDark">#12293D</color>
+    <color name="colorPrimaryVariant">#2C5980</color>
     <color name="colorOnPrimary">#FFFFFF</color>
-    <color name="colorPrimaryContainer">#D7F5D3</color>
-    <color name="colorOnPrimaryContainer">#08290B</color>
+    <color name="colorPrimaryContainer">#E6EEF5</color>
+    <color name="colorOnPrimaryContainer">#102436</color>
 
-    <color name="colorAccent">#C62828</color>
-    <color name="colorSecondary">#C62828</color>
-    <color name="colorSecondaryVariant">#8E0000</color>
+    <color name="colorAccent">#8C6A3E</color>
+    <color name="colorSecondary">#8C6A3E</color>
+    <color name="colorSecondaryVariant">#6B4F2C</color>
     <color name="colorOnSecondary">#FFFFFF</color>
 
-    <!-- Accent Palette Options (used by ThemeOverlays) -->
-    <color name="accent_turf_primary">#1B5E20</color>
-    <color name="accent_turf_dark">#0D3B10</color>
-    <color name="accent_turf_secondary">#C62828</color>
+    <!-- Optional Restrained Accent Overlays (UiPreferences) -->
+    <color name="accent_turf_primary">#1C3D5A</color>
+    <color name="accent_turf_dark">#12293D</color>
+    <color name="accent_turf_secondary">#8C6A3E</color>
 
-    <color name="accent_stadium_primary">#0D47A1</color>
-    <color name="accent_stadium_dark">#002171</color>
-    <color name="accent_stadium_secondary">#00897B</color>
+    <color name="accent_stadium_primary">#1E4D3B</color>
+    <color name="accent_stadium_dark">#123326</color>
+    <color name="accent_stadium_secondary">#8C6A3E</color>
 
-    <color name="accent_pavilion_primary">#5D4037</color>
-    <color name="accent_pavilion_dark">#321911</color>
-    <color name="accent_pavilion_secondary">#E65100</color>
+    <color name="accent_pavilion_primary">#4A3B32</color>
+    <color name="accent_pavilion_dark">#2E231D</color>
+    <color name="accent_pavilion_secondary">#A67C52</color>
 
-    <!-- Surfaces, Backgrounds & Borders -->
+    <!-- Surfaces, Backgrounds & Hairline Separators -->
     <color name="colorSurface">#FFFFFF</color>
-    <color name="colorSurfaceElevated">#F1F6F0</color>
-    <color name="colorSurfaceHeader">#1B5E20</color>
-    <color name="colorOnSurfaceHeader">#FFFFFF</color>
-    <color name="colorOutline">#C5D1C3</color>
-    <color name="colorDivider">#E1E8DF</color>
+    <color name="colorSurfaceElevated">#EFEFF4</color>
+    <color name="colorSurfaceHeader">#12151A</color>
+    <color name="colorOnSurfaceHeader">#F5F5F7</color>
+    <color name="colorOutline">#D8D8DF</color>
+    <color name="colorDivider">#E8E8ED</color>
 
     <!-- Text Hierarchy -->
-    <color name="colorTextPrimary">#181D18</color>
-    <color name="colorTextSecondary">#444F44</color>
-    <color name="colorTextMuted">#6B766B</color>
+    <color name="colorTextPrimary">#1D1D1F</color>
+    <color name="colorTextSecondary">#6E6E73</color>
+    <color name="colorTextMuted">#8E8E93</color>
 
-    <!-- Semantic Status Colors -->
-    <color name="colorSuccess">#2E7D32</color>
-    <color name="colorWarning">#EF6C00</color>
-    <color name="colorDanger">#C62828</color>
+    <!-- Semantic Status Colors (Communicate State Only) -->
+    <color name="colorSuccess">#1E7E34</color>
+    <color name="colorWarning">#B25E09</color>
+    <color name="colorDanger">#C92A2A</color>
 
-    <!-- Legacy Color Names Preserved & Remapped to Cohesive Palette -->
-    <color name="black_overlay">#181D18</color>
-    <color name="Color_Heading">#181D18</color>
+    <!-- Legacy Color Names Preserved & Remapped to Pavilion Precision -->
+    <color name="black_overlay">#1D1D1F</color>
+    <color name="Color_Heading">#1D1D1F</color>
     <color name="Color_ButtonText">#FFFFFF</color>
-    <color name="Color_Background">#F5F8F4</color>
-    <color name="Color_buttonBackPush">#2E7D32</color>
-    <color name="Color_buttonBackPusha">#1565C0</color>
-    <color name="Color_buttonBackPush1">#0277BD</color>
-    <color name="Color_buttonBackPush1a">#00695C</color>
+    <color name="Color_Background">#F5F5F7</color>
+    <color name="Color_buttonBackPush">#1C3D5A</color>
+    <color name="Color_buttonBackPusha">#2C5980</color>
+    <color name="Color_buttonBackPush1">#1E4D3B</color>
+    <color name="Color_buttonBackPush1a">#4A3B32</color>
     <color name="Color_buttonBackPush2">#455A64</color>
-    <color name="Color_buttonBackPush2a">#1B5E20</color>
-    <color name="Color_buttonBackPush3">#B71C1C</color>
+    <color name="Color_buttonBackPush2a">#1C3D5A</color>
+    <color name="Color_buttonBackPush3">#C92A2A</color>
 </resources>

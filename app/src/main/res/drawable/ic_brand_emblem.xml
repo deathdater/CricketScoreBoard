@@ -1,0 +1,43 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="96dp"
+    android:height="96dp"
+    android:viewportWidth="96"
+    android:viewportHeight="96">
+
+    <!-- Refined Squircle Brand Container -->
+    <path
+        android:fillColor="#12151A"
+        android:pathData="M24,4 L72,4 C83.05,4 92,12.95 92,24 L92,72 C92,83.05 83.05,92 72,92 L24,92 C12.95,92 4,83.05 4,72 L4,24 C4,12.95 12.95,4 24,4 Z" />
+
+    <!-- Subtle Precision Inner Frame -->
+    <path
+        android:fillColor="#00000000"
+        android:strokeColor="#2C3542"
+        android:strokeWidth="1.5"
+        android:pathData="M25,7 L71,7 C80.94,7 89,15.06 89,25 L89,71 C89,80.94 80.94,89 71,89 L25,89 C15.06,89 7,80.94 7,71 L7,25 C7,15.06 15.06,7 25,7 Z" />
+
+    <!-- Architectural Minimal Stumps (Three Balanced Vertical Lines) -->
+    <path
+        android:fillColor="#F5F5F7"
+        android:pathData="M33,28 L38,28 L38,68 L33,68 Z" />
+    <path
+        android:fillColor="#F5F5F7"
+        android:pathData="M45.5,28 L50.5,28 L50.5,68 L45.5,68 Z" />
+    <path
+        android:fillColor="#F5F5F7"
+        android:pathData="M58,28 L63,28 L63,68 L58,68 Z" />
+
+    <!-- Precision Champagne-Brass Bails -->
+    <path
+        android:fillColor="#D4AF7A"
+        android:pathData="M31,23 L47,23 C47.55,23 48,23.45 48,24 L48,25.5 C48,26.05 47.55,26.5 47,26.5 L31,26.5 C30.45,26.5 30,26.05 30,25.5 L30,24 C30,23.45 30.45,23 31,23 Z" />
+    <path
+        android:fillColor="#D4AF7A"
+        android:pathData="M49,23 L65,23 C65.55,23 66,23.45 66,24 L66,25.5 C66,26.05 65.55,26.5 65,26.5 L49,26.5 C48.45,26.5 48,26.05 48,25.5 L48,24 C48,23.45 48.45,23 49,23 Z" />
+
+    <!-- Subtle Ground Baseline -->
+    <path
+        android:fillColor="#64A1E8"
+        android:pathData="M24,72 L72,72 L72,74 L24,74 Z" />
+</vector>

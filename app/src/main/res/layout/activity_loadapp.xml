@@ -7,52 +7,64 @@
     android:clickable="true"
     android:focusable="true"
     android:onClick="mainScreen"
-    android:padding="@dimen/space_xl"
+    android:padding="28dp"
     tools:context="com.example.android.cricketscoreboard.views.LoadAppActivity">
 
     <LinearLayout
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:layout_gravity="center"
-        android:background="@drawable/rectangle"
         android:gravity="center_horizontal"
-        android:orientation="vertical"
-        android:padding="@dimen/space_xl">
+        android:orientation="vertical">
 
         <ImageView
-            android:layout_width="112dp"
-            android:layout_height="112dp"
+            android:layout_width="96dp"
+            android:layout_height="96dp"
             android:contentDescription="@string/app_name"
-            android:src="@drawable/as_1409_512" />
+            android:src="@drawable/ic_brand_emblem" />
 
         <TextView
             android:id="@+id/fullscreenTag_text_view"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginTop="@dimen/space_lg"
+            android:layout_marginTop="28dp"
             android:fontFamily="sans-serif-medium"
             android:gravity="center"
+            android:letterSpacing="-0.02"
             android:text="@string/load_content"
             android:textColor="@color/colorTextPrimary"
-            android:textSize="@dimen/dimen_MainHeading"
+            android:textSize="28sp"
             android:textStyle="bold" />
 
         <TextView
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginTop="@dimen/space_sm"
+            android:layout_marginTop="10dp"
             android:gravity="center"
-            android:text="Manage teams, players, fixtures, and ball-by-ball live scoring"
+            android:lineSpacingExtra="4dp"
+            android:text="Precision ball-by-ball scoring, configurable cricket rules, club governance, and offline-first sync."
             android:textColor="@color/colorTextSecondary"
             android:textSize="15sp" />
 
         <Button
+            android:id="@+id/btn_welcome_continue"
             style="@style/Widget.Cricket.PrimaryButton"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginTop="@dimen/space_xl"
+            android:layout_marginTop="36dp"
+            android:minHeight="54dp"
             android:onClick="mainScreen"
-            android:text="Enter Match Center" />
+            android:text="Continue" />
+
+        <Button
+            android:id="@+id/btn_welcome_onboard"
+            style="@style/Widget.Cricket.OutlinedButton"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="10dp"
+            android:minHeight="52dp"
+            android:onClick="openOnboarding"
+            android:text="Choose Role &amp; Onboard" />
     </LinearLayout>
 
     <TextView
@@ -60,11 +72,11 @@
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:layout_gravity="bottom|center_horizontal"
-        android:layout_marginBottom="@dimen/space_md"
+        android:layout_marginBottom="12dp"
         android:gravity="center"
         android:keepScreenOn="true"
-        android:text="Tap anywhere to continue.."
-        android:textColor="@color/colorTextSecondary"
-        android:textSize="14sp" />
+        android:text="Works completely offline • Cloud Sync optional"
+        android:textColor="@color/colorTextMuted"
+        android:textSize="12sp" />
 
 </FrameLayout>

@@ -54,20 +54,21 @@
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
                         android:focusable="false"
-                        android:fontFamily="monospace"
+                        android:fontFamily="sans-serif-medium"
+                        android:fontFeatureSettings="tnum"
                         android:text="0"
                         android:textColor="@color/colorOnSurfaceHeader"
-                        android:textSize="30sp"
+                        android:textSize="38sp"
                         android:textStyle="bold" />
 
                     <TextView
                         android:id="@+id/Slash"
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
-                        android:fontFamily="monospace"
+                        android:fontFamily="sans-serif-light"
                         android:text="/"
-                        android:textColor="@color/colorOnSurfaceHeader"
-                        android:textSize="26sp" />
+                        android:textColor="@color/colorAccent"
+                        android:textSize="30sp" />
 
                     <TextView
                         android:id="@+id/Wickets_editText"
@@ -75,10 +76,11 @@
                         android:layout_height="wrap_content"
                         android:layout_weight="1"
                         android:focusable="false"
-                        android:fontFamily="monospace"
+                        android:fontFamily="sans-serif-medium"
+                        android:fontFeatureSettings="tnum"
                         android:text="0"
                         android:textColor="@color/colorOnSurfaceHeader"
-                        android:textSize="30sp"
+                        android:textSize="38sp"
                         android:textStyle="bold" />
 
                     <TextView
@@ -396,7 +398,7 @@
                 android:onClick="onBallPress"
                 android:padding="6dp"
                 android:scaleType="fitCenter"
-                app:srcCompat="@drawable/as_1409_512" />
+                app:srcCompat="@drawable/ic_brand_emblem" />
 
             <TextView
                 android:id="@+id/recordBall_hint_text"

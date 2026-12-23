@@ -19,6 +19,11 @@ public class LoadAppActivity extends AppCompatActivity {
         startActivity(intent);
     }
 
+    public void openOnboarding(View view) {
+        startActivity(new Intent(LoadAppActivity.this, LandingPageActivity.class));
+        startActivity(new Intent(LoadAppActivity.this, RoleOnboardingActivity.class));
+    }
+
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
