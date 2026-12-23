@@ -18,7 +18,9 @@ import com.example.android.cricketscoreboard.scoring.DeliveryEvent;
 import com.example.android.cricketscoreboard.scoring.MatchState;
 import com.example.android.cricketscoreboard.views.GroundDetailsActivity;
 import com.example.android.cricketscoreboard.views.LoadAppActivity;
+import com.example.android.cricketscoreboard.views.MatchSetupWizardActivity;
 import com.example.android.cricketscoreboard.views.PlatformHubActivity;
+import com.example.android.cricketscoreboard.views.RulesConfigurationActivity;
 import com.example.android.cricketscoreboard.views.ViewGrounds;
 
 import org.junit.Test;
@@ -148,6 +150,20 @@ public class MultiTenantPlatformWorkflowTest {
         }
         try (ActivityScenario<ViewGrounds> ignored = ActivityScenario.launch(ViewGrounds.class)) {
             assertTrue(true);
+        }
+        try (ActivityScenario<RulesConfigurationActivity> scenario =
+                     ActivityScenario.launch(RulesConfigurationActivity.class)) {
+            scenario.onActivity(activity -> {
+                assertNotNull(activity.findViewById(R.id.spinner_rules_presets));
+                assertNotNull(activity.findViewById(R.id.rules_metadata_preview));
+            });
+        }
+        try (ActivityScenario<MatchSetupWizardActivity> scenario =
+                     ActivityScenario.launch(MatchSetupWizardActivity.class)) {
+            scenario.onActivity(activity -> {
+                assertNotNull(activity.findViewById(R.id.wizard_ruleset_spinner));
+                assertNotNull(activity.findViewById(R.id.btn_wizard_start_match));
+            });
         }
     }
 }

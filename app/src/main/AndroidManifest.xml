@@ -76,6 +76,14 @@
             android:name=".views.PlatformHubActivity"
             android:label="Global Cricket Platform"
             android:parentActivityName=".views.LandingPageActivity" />
+        <activity
+            android:name=".views.RulesConfigurationActivity"
+            android:label="Cricket Rules Studio"
+            android:parentActivityName=".views.LandingPageActivity" />
+        <activity
+            android:name=".views.MatchSetupWizardActivity"
+            android:label="Match Setup Wizard"
+            android:parentActivityName=".views.LandingPageActivity" />
     </application>
 
 </manifest>

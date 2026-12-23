@@ -1,0 +1,112 @@
+<?xml version="1.0" encoding="utf-8"?>
+<ScrollView xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="@color/Color_Background"
+    android:fillViewport="true">
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:orientation="vertical"
+        android:padding="16dp">
+
+        <TextView
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="Validated Match Setup Wizard"
+            android:textAppearance="@style/TextAppearance.Cricket.ScreenTitle" />
+
+        <TextView
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="4dp"
+            android:text="Ruleset → Teams → Venue → Toss → Validated Match Start"
+            android:textColor="@color/colorTextSecondary"
+            android:textSize="13sp" />
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="12dp"
+            android:background="@drawable/rectangle"
+            android:orientation="vertical"
+            android:padding="12dp">
+
+            <TextView
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="1. Select Versioned Ruleset"
+                android:textAppearance="@style/TextAppearance.Cricket.FieldLabel" />
+
+            <Spinner
+                android:id="@+id/wizard_ruleset_spinner"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:minHeight="48dp" />
+
+            <TextView
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="8dp"
+                android:text="2. Team A &amp; Team B"
+                android:textAppearance="@style/TextAppearance.Cricket.FieldLabel" />
+
+            <EditText
+                android:id="@+id/wizard_team_a_input"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:hint="Team A Name"
+                android:minHeight="48dp"
+                android:text="Home XI" />
+
+            <EditText
+                android:id="@+id/wizard_team_b_input"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:hint="Team B Name"
+                android:minHeight="48dp"
+                android:text="Visitors XI" />
+
+            <TextView
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="8dp"
+                android:text="3. Venue &amp; Toss Decision"
+                android:textAppearance="@style/TextAppearance.Cricket.FieldLabel" />
+
+            <EditText
+                android:id="@+id/wizard_venue_input"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:hint="Venue / Ground Name"
+                android:minHeight="48dp"
+                android:text="Central Club Ground" />
+
+            <Spinner
+                android:id="@+id/wizard_toss_decision_spinner"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:minHeight="48dp" />
+
+            <TextView
+                android:id="@+id/wizard_validation_message"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="8dp"
+                android:textColor="@color/colorPrimary"
+                android:textSize="13sp"
+                android:textStyle="bold" />
+
+            <Button
+                android:id="@+id/btn_wizard_start_match"
+                style="@style/Widget.Cricket.PrimaryButton"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="12dp"
+                android:minHeight="48dp"
+                android:text="Validate &amp; Start Match" />
+        </LinearLayout>
+
+    </LinearLayout>
+</ScrollView>

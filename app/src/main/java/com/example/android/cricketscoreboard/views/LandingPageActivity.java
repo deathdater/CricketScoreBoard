@@ -60,7 +60,8 @@ public class LandingPageActivity extends AppCompatActivity {
 
         setRulesBtn = (Button) findViewById(R.id.setRules_btn);
         if (setRulesBtn != null) {
-            setRulesBtn.setOnClickListener(v -> UiSettingsDialog.show(LandingPageActivity.this));
+            setRulesBtn.setOnClickListener(v ->
+                    startActivity(new Intent(LandingPageActivity.this, RulesConfigurationActivity.class)));
         }
 
         View summaryCard = findViewById(R.id.dashboard_summary_card);

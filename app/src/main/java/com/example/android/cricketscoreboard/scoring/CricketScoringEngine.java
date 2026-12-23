@@ -54,8 +54,12 @@ public final class CricketScoringEngine {
         if (state == null || event == null) {
             return ValidationResult.error("Match state and delivery event are required.");
         }
-        if (state.lifecycleStatus == MatchLifecycleStatus.FINALIZED) {
-            return ValidationResult.error("Match is finalized and locked against further scoring.");
+        if (state.lifecycleStatus == MatchLifecycleStatus.FINALIZED
+                || MatchLifecycleStateMachine.isTerminal(state.lifecycleStage)) {
+            return ValidationResult.error("Match is finalized/terminal (" + state.lifecycleStage + ") and locked against further scoring.");
+        }
+        if (!MatchLifecycleStateMachine.canAcceptDeliveries(state.lifecycleStage)) {
+            return ValidationResult.error("Match cannot accept deliveries in stage " + state.lifecycleStage + ".");
         }
         if (state.matchCompleted) {
             return ValidationResult.error("Match is already completed (" + state.resultText + ").");
@@ -114,17 +118,201 @@ public final class CricketScoringEngine {
             }
         }
 
-        // 4. Validate bowler over quota at the start of a new over
-        if (rules.maxOversPerBowler > 0 && innings.ballsInCurrentOver == 0 && event.bowlerId > 0) {
-            BowlerSpellStat spell = innings.bowlerStats.get(event.bowlerId);
-            if (spell != null && spell.getCompletedOvers() >= rules.maxOversPerBowler) {
-                return ValidationResult.error("Bowler " + spell.playerName
-                        + " has already completed the maximum quota of "
-                        + rules.maxOversPerBowler + " overs.");
+        // 4. Validate bowler over quota and consecutive-over restriction at the start of a new over
+        if (innings.ballsInCurrentOver == 0 && event.bowlerId > 0) {
+            if (!rules.allowConsecutiveOvers && innings.completedOvers > 0
+                    && innings.lastOverBowlerId > 0 && innings.lastOverBowlerId == event.bowlerId) {
+                return ValidationResult.error("Bowler " + event.bowlerName
+                        + " cannot bowl two consecutive overs under active rules.");
+            }
+            if (rules.maxOversPerBowler > 0) {
+                BowlerSpellStat spell = innings.bowlerStats.get(event.bowlerId);
+                if (spell != null && spell.getCompletedOvers() >= rules.maxOversPerBowler) {
+                    return ValidationResult.error("Bowler " + spell.playerName
+                            + " has already completed the maximum quota of "
+                            + rules.maxOversPerBowler + " overs.");
+                }
             }
         }
 
         return ValidationResult.ok();
+    }
+
+    /**
+     * Validates Powerplay / normal fielding circle restrictions (Section 6.5 &amp; Section 18).
+     */
+    public static ValidationResult validateFieldingRestrictions(MatchState state, int fieldersOutsideCircle) {
+        if (state == null) {
+            return ValidationResult.error("Match state is required.");
+        }
+        InningsScorecard inn = state.getCurrentInnings();
+        CricketRulesProfile rules = state.rulesProfile;
+        boolean inPowerplay = rules.powerplayOvers > 0 && inn.completedOvers < rules.powerplayOvers;
+        int maxAllowed = inPowerplay
+                ? rules.maxFieldersOutsideCircleInPowerplay
+                : rules.maxFieldersOutsideCircleNormal;
+        if (fieldersOutsideCircle > maxAllowed) {
+            return ValidationResult.error((inPowerplay ? "Powerplay" : "Fielding")
+                    + " violation: max " + maxAllowed + " fielders allowed outside circle, found "
+                    + fieldersOutsideCircle + ".");
+        }
+        return ValidationResult.ok();
+    }
+
+    /**
+     * Declares the current innings closed when permitted by the active ruleset (Test / Multi-Day).
+     */
+    public static void declareInnings(MatchState state, String actorUid) {
+        if (state == null || !state.rulesProfile.declarationAllowed) {
+            throw new IllegalStateException("Innings declaration is not permitted under the active ruleset.");
+        }
+        InningsScorecard inn = state.getCurrentInnings();
+        inn.inningsClosed = true;
+        inn.declared = true;
+        inn.closureReason = "Declared by " + actorUid;
+        state.lifecycleStage = MatchLifecycleStateMachine.transitionOrThrow(
+                state.lifecycleStage, MatchLifecycleStateMachine.LifecycleStage.INNINGS_BREAK);
+        state.correctionAuditTrail.add("DECLARATION by " + actorUid + " at " + inn.getScoreSlashWickets());
+    }
+
+    /**
+     * Evaluates follow-on eligibility in multi-innings matches (MCC Law 14).
+     */
+    public static boolean isFollowOnEligible(MatchState state) {
+        if (state == null || !state.rulesProfile.followOnEnabled || state.inningsList.size() < 2) {
+            return false;
+        }
+        InningsScorecard inn1 = state.inningsList.get(0);
+        InningsScorecard inn2 = state.inningsList.get(1);
+        if (!inn1.inningsClosed || !inn2.inningsClosed) {
+            return false;
+        }
+        int lead = inn1.totalRuns - inn2.totalRuns;
+        return lead >= state.rulesProfile.followOnLeadThreshold;
+    }
+
+    /**
+     * Interrupts a live match (e.g., rain, bad light) using the lifecycle state machine.
+     */
+    public static void interruptMatch(MatchState state, String reason) {
+        state.lifecycleStage = MatchLifecycleStateMachine.transitionOrThrow(
+                state.lifecycleStage, MatchLifecycleStateMachine.LifecycleStage.INTERRUPTED);
+        state.resultText = "Match Interrupted: " + (reason == null ? "Weather / Conditions" : reason);
+    }
+
+    /**
+     * Resumes an interrupted match with optional reduced overs and an externally supplied,
+     * authorized revised target (never invents an unofficial DLS formula).
+     */
+    public static void resumeWithRevisedConditions(
+            MatchState state,
+            int revisedMaxOvers,
+            int authorizedRevisedTarget) {
+        if (revisedMaxOvers > 0 && !state.rulesProfile.rainReductionSupported) {
+            throw new IllegalStateException("Rain-reduced overs are disabled in this ruleset.");
+        }
+        state.lifecycleStage = MatchLifecycleStateMachine.transitionOrThrow(
+                state.lifecycleStage, MatchLifecycleStateMachine.LifecycleStage.RESUMED);
+        if (revisedMaxOvers > 0) {
+            state.effectiveMaxOversPerInnings = revisedMaxOvers;
+        }
+        if (authorizedRevisedTarget > 0) {
+            state.getCurrentInnings().targetRuns = authorizedRevisedTarget;
+            state.resultText = "Resumed — Authorized Revised Target: " + authorizedRevisedTarget
+                    + " in " + state.effectiveMaxOversPerInnings + " overs";
+        } else {
+            state.resultText = "Match Resumed";
+        }
+    }
+
+    public static void abandonMatch(MatchState state, String reason) {
+        state.lifecycleStage = MatchLifecycleStateMachine.transitionOrThrow(
+                state.lifecycleStage, MatchLifecycleStateMachine.LifecycleStage.ABANDONED);
+        state.matchCompleted = true;
+        state.isAbandoned = true;
+        state.resultText = "Match Abandoned (" + (reason == null ? "Weather" : reason) + ")";
+    }
+
+    public static void declareDraw(MatchState state, String reason) {
+        if (!state.rulesProfile.allowDraw) {
+            throw new IllegalStateException("Draw is not a permitted outcome in this ruleset.");
+        }
+        state.lifecycleStage = MatchLifecycleStateMachine.transitionOrThrow(
+                state.lifecycleStage, MatchLifecycleStateMachine.LifecycleStage.COMPLETED);
+        state.matchCompleted = true;
+        state.isDrawn = true;
+        state.resultText = "Match Drawn (" + (reason == null ? "Time expired" : reason) + ")";
+    }
+
+    public static void declareNoResult(MatchState state, String reason) {
+        state.lifecycleStage = MatchLifecycleStateMachine.transitionOrThrow(
+                state.lifecycleStage, MatchLifecycleStateMachine.LifecycleStage.NO_RESULT);
+        state.matchCompleted = true;
+        state.isNoResult = true;
+        state.resultText = "No Result (" + (reason == null ? "Insufficient overs" : reason) + ")";
+    }
+
+    /**
+     * Records a Super Over tie-break outcome when the match is tied and Super Over is enabled.
+     */
+    public static void recordSuperOverOutcome(MatchState state, int teamASuperOverRuns, int teamBSuperOverRuns) {
+        if (!state.isTied || !state.rulesProfile.allowSuperOverOnTie) {
+            throw new IllegalStateException("Super Over is only valid for tied matches when enabled by ruleset.");
+        }
+        state.superOverPlayed = true;
+        if (teamASuperOverRuns > teamBSuperOverRuns) {
+            state.winnerTeamId = state.teamAId;
+            state.isTied = false;
+            state.resultText = state.teamAName + " won via Super Over (" + teamASuperOverRuns + " vs " + teamBSuperOverRuns + ")";
+        } else if (teamBSuperOverRuns > teamASuperOverRuns) {
+            state.winnerTeamId = state.teamBId;
+            state.isTied = false;
+            state.resultText = state.teamBName + " won via Super Over (" + teamBSuperOverRuns + " vs " + teamASuperOverRuns + ")";
+        } else {
+            state.resultText = "Super Over Tied (" + teamASuperOverRuns + " - " + teamBSuperOverRuns + ")";
+        }
+    }
+
+    /**
+     * Performs an auditable delivery correction by superseding {@code targetEventUuid} with
+     * {@code correctedEvent}, replaying the full match state deterministically, and appending
+     * an immutable entry to {@code correctionAuditTrail}.
+     */
+    public static MatchState correctDeliveryEvent(
+            MatchState currentState,
+            String targetEventUuid,
+            DeliveryEvent correctedEvent,
+            String actorUid,
+            String reason) {
+        if (currentState == null || targetEventUuid == null || correctedEvent == null) {
+            throw new IllegalArgumentException("State, targetEventUuid, and correctedEvent are required.");
+        }
+        List<DeliveryEvent> updatedEvents = new ArrayList<>();
+        boolean found = false;
+        for (DeliveryEvent ev : currentState.appliedEvents) {
+            if (ev.eventUuid.equals(targetEventUuid)) {
+                updatedEvents.add(correctedEvent);
+                found = true;
+            } else {
+                updatedEvents.add(ev);
+            }
+        }
+        if (!found) {
+            throw new IllegalArgumentException("Target delivery event not found: " + targetEventUuid);
+        }
+        MatchState replayed = replay(
+                currentState.matchUuid,
+                currentState.rulesProfile,
+                currentState.teamAId,
+                currentState.teamAName,
+                currentState.teamBId,
+                currentState.teamBName,
+                updatedEvents,
+                currentState.lifecycleStatus);
+        replayed.correctionAuditTrail.addAll(currentState.correctionAuditTrail);
+        replayed.correctionAuditTrail.add("CORRECTION by " + actorUid + " on " + targetEventUuid
+                + " -> " + correctedEvent.eventUuid + " (" + (reason == null ? "Scorer correction" : reason) + ")");
+        return replayed;
     }
 
     /**
@@ -159,6 +347,16 @@ public final class CricketScoringEngine {
                 continue;
             }
             if (event.inningsNumber != lastInningsNumber) {
+                // Earlier innings must be closed once deliveries begin in a subsequent innings
+                for (int prev = 1; prev < event.inningsNumber; prev++) {
+                    InningsScorecard prevInn = state.getOrCreateInnings(prev);
+                    if (!prevInn.inningsClosed) {
+                        prevInn.inningsClosed = true;
+                        if (prevInn.closureReason == null || prevInn.closureReason.isEmpty()) {
+                            prevInn.closureReason = "Closed / Declared";
+                        }
+                    }
+                }
                 currentOverBowlerRuns = 0;
                 currentOverTotalRuns = 0;
                 currentOverWickets = 0;
@@ -465,6 +663,7 @@ public final class CricketScoringEngine {
                     innings.wickets));
 
             innings.completedOvers++;
+            innings.lastOverBowlerId = innings.currentBowlerId;
             innings.ballsInCurrentOver = 0;
             innings.currentOverTokens.clear();
             innings.legacyCommentaryBuilder.append("||");
@@ -538,10 +737,12 @@ public final class CricketScoringEngine {
             return;
         }
 
+        int effectiveOversLimit = state.effectiveMaxOversPerInnings > 0
+                ? state.effectiveMaxOversPerInnings : rules.maxOversPerInnings;
         if (innings.wickets >= maxWickets) {
             innings.inningsClosed = true;
             innings.closureReason = "All out";
-        } else if (rules.maxOversPerInnings > 0 && innings.completedOvers >= rules.maxOversPerInnings) {
+        } else if (effectiveOversLimit > 0 && innings.completedOvers >= effectiveOversLimit) {
             innings.inningsClosed = true;
             innings.closureReason = "Overs completed";
         }

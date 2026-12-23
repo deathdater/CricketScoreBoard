@@ -225,6 +225,8 @@ public final class MatchState {
         public String currentNonStrikerName = "Batter 2";
         public int currentBowlerId = 101;
         public String currentBowlerName = "Bowler 1";
+        public int lastOverBowlerId = -1;
+        public boolean declared = false;
 
         public final Map<Integer, BatterInningsStat> batterStats = new LinkedHashMap<>();
         public final Map<Integer, BowlerSpellStat> bowlerStats = new LinkedHashMap<>();
@@ -311,12 +313,20 @@ public final class MatchState {
     public final int teamBId;
     public final String teamBName;
     public MatchLifecycleStatus lifecycleStatus;
+    public MatchLifecycleStateMachine.LifecycleStage lifecycleStage =
+            MatchLifecycleStateMachine.LifecycleStage.IN_PROGRESS;
+    public int effectiveMaxOversPerInnings;
     public int currentInningsNumber;
     public final List<InningsScorecard> inningsList = new ArrayList<>();
     public final List<DeliveryEvent> appliedEvents = new ArrayList<>();
+    public final List<String> correctionAuditTrail = new ArrayList<>();
     public boolean matchCompleted;
     public int winnerTeamId;
     public boolean isTied;
+    public boolean isDrawn;
+    public boolean isAbandoned;
+    public boolean isNoResult;
+    public boolean superOverPlayed;
     public String resultText = "Match in progress";
 
     public MatchState(
@@ -334,6 +344,7 @@ public final class MatchState {
         this.teamBId = teamBId;
         this.teamBName = teamBName == null || teamBName.isEmpty() ? "Team B" : teamBName;
         this.lifecycleStatus = lifecycleStatus == null ? MatchLifecycleStatus.PROVISIONAL : lifecycleStatus;
+        this.effectiveMaxOversPerInnings = this.rulesProfile.maxOversPerInnings;
         this.currentInningsNumber = 1;
         this.inningsList.add(new InningsScorecard(
                 1, this.teamAId, this.teamAName, this.teamBId, this.teamBName, this.rulesProfile.ballsPerOver));

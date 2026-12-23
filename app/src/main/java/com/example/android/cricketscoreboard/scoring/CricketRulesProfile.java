@@ -24,10 +24,23 @@ public final class CricketRulesProfile {
     public static final String FORMAT_YOUTH_ACADEMY = "YOUTH_ACADEMY";
     public static final String FORMAT_CUSTOM = "CUSTOM";
 
+    /** Five-level cricket ruleset inheritance hierarchy (Section 6.1). */
+    public enum RulesetLevel {
+        GLOBAL_LAWS,
+        GOVERNING_BODY,
+        COMPETITION,
+        CLUB_RULES,
+        MATCH_OVERRIDE
+    }
+
     public final String profileId;
     public final String profileName;
     public final int version;
     public final String formatCode;
+    public final RulesetLevel rulesetLevel;
+    public final String governingAuthority;
+    public final String lawsReferenceEdition;
+    public final String effectiveDate;
     public final int inningsPerTeam;
     public final int maxOversPerInnings;
     public final int ballsPerOver;
@@ -38,18 +51,31 @@ public final class CricketRulesProfile {
     public final boolean rebowlWideAndNoBall;
     public final boolean freeHitAfterNoBall;
     public final int maxOversPerBowler;
+    public final boolean allowConsecutiveOvers;
     public final int retireAtScore;
     public final int powerplayOvers;
+    public final int maxFieldersOutsideCircleInPowerplay;
+    public final int maxFieldersOutsideCircleNormal;
+    public final boolean declarationAllowed;
+    public final boolean followOnEnabled;
+    public final int followOnLeadThreshold;
+    public final boolean allowDraw;
+    public final boolean rainReductionSupported;
     public final int pointsWin;
     public final int pointsTie;
     public final int pointsNoResult;
     public final boolean allowSuperOverOnTie;
+    public final int maxSuperOvers;
 
     private CricketRulesProfile(Builder b) {
         this.profileId = b.profileId;
         this.profileName = b.profileName;
         this.version = b.version;
         this.formatCode = b.formatCode;
+        this.rulesetLevel = b.rulesetLevel;
+        this.governingAuthority = b.governingAuthority;
+        this.lawsReferenceEdition = b.lawsReferenceEdition;
+        this.effectiveDate = b.effectiveDate;
         this.inningsPerTeam = b.inningsPerTeam;
         this.maxOversPerInnings = b.maxOversPerInnings;
         this.ballsPerOver = b.ballsPerOver;
@@ -60,12 +86,21 @@ public final class CricketRulesProfile {
         this.rebowlWideAndNoBall = b.rebowlWideAndNoBall;
         this.freeHitAfterNoBall = b.freeHitAfterNoBall;
         this.maxOversPerBowler = b.maxOversPerBowler;
+        this.allowConsecutiveOvers = b.allowConsecutiveOvers;
         this.retireAtScore = b.retireAtScore;
         this.powerplayOvers = b.powerplayOvers;
+        this.maxFieldersOutsideCircleInPowerplay = b.maxFieldersOutsideCircleInPowerplay;
+        this.maxFieldersOutsideCircleNormal = b.maxFieldersOutsideCircleNormal;
+        this.declarationAllowed = b.declarationAllowed;
+        this.followOnEnabled = b.followOnEnabled;
+        this.followOnLeadThreshold = b.followOnLeadThreshold;
+        this.allowDraw = b.allowDraw;
+        this.rainReductionSupported = b.rainReductionSupported;
         this.pointsWin = b.pointsWin;
         this.pointsTie = b.pointsTie;
         this.pointsNoResult = b.pointsNoResult;
         this.allowSuperOverOnTie = b.allowSuperOverOnTie;
+        this.maxSuperOvers = b.maxSuperOvers;
     }
 
     /**
@@ -126,6 +161,18 @@ public final class CricketRulesProfile {
         if (powerplayOvers < 0 || (maxOversPerInnings > 0 && powerplayOvers > maxOversPerInnings)) {
             errors.add("powerplayOvers cannot exceed maxOversPerInnings");
         }
+        if (followOnEnabled && inningsPerTeam < 2) {
+            errors.add("Follow-on is only applicable to multi-innings (2 innings/team) formats.");
+        }
+        if (followOnEnabled && followOnLeadThreshold <= 0) {
+            errors.add("followOnLeadThreshold must be > 0 when follow-on is enabled.");
+        }
+        if (maxFieldersOutsideCircleInPowerplay < 0 || maxFieldersOutsideCircleInPowerplay > maxFieldersOutsideCircleNormal) {
+            errors.add("Powerplay fielders outside circle cannot exceed normal fielding limit.");
+        }
+        if (allowSuperOverOnTie && maxSuperOvers < 1) {
+            errors.add("maxSuperOvers must be >= 1 when Super Over is enabled.");
+        }
         return errors;
     }
 
@@ -167,6 +214,10 @@ public final class CricketRulesProfile {
                 .setProfileName(profileName)
                 .setVersion(version)
                 .setFormatCode(formatCode)
+                .setRulesetLevel(rulesetLevel)
+                .setGoverningAuthority(governingAuthority)
+                .setLawsReferenceEdition(lawsReferenceEdition)
+                .setEffectiveDate(effectiveDate)
                 .setInningsPerTeam(inningsPerTeam)
                 .setMaxOversPerInnings(maxOversPerInnings)
                 .setBallsPerOver(ballsPerOver)
@@ -177,12 +228,21 @@ public final class CricketRulesProfile {
                 .setRebowlWideAndNoBall(rebowlWideAndNoBall)
                 .setFreeHitAfterNoBall(freeHitAfterNoBall)
                 .setMaxOversPerBowler(maxOversPerBowler)
+                .setAllowConsecutiveOvers(allowConsecutiveOvers)
                 .setRetireAtScore(retireAtScore)
                 .setPowerplayOvers(powerplayOvers)
+                .setMaxFieldersOutsideCircleInPowerplay(maxFieldersOutsideCircleInPowerplay)
+                .setMaxFieldersOutsideCircleNormal(maxFieldersOutsideCircleNormal)
+                .setDeclarationAllowed(declarationAllowed)
+                .setFollowOnEnabled(followOnEnabled)
+                .setFollowOnLeadThreshold(followOnLeadThreshold)
+                .setAllowDraw(allowDraw)
+                .setRainReductionSupported(rainReductionSupported)
                 .setPointsWin(pointsWin)
                 .setPointsTie(pointsTie)
                 .setPointsNoResult(pointsNoResult)
-                .setAllowSuperOverOnTie(allowSuperOverOnTie);
+                .setAllowSuperOverOnTie(allowSuperOverOnTie)
+                .setMaxSuperOvers(maxSuperOvers);
     }
 
     /**
@@ -201,6 +261,10 @@ public final class CricketRulesProfile {
         map.put("profileName", safeStr(profileName));
         map.put("version", String.valueOf(version));
         map.put("formatCode", safeStr(formatCode));
+        map.put("rulesetLevel", rulesetLevel.name());
+        map.put("governingAuthority", safeStr(governingAuthority));
+        map.put("lawsReferenceEdition", safeStr(lawsReferenceEdition));
+        map.put("effectiveDate", safeStr(effectiveDate));
         map.put("inningsPerTeam", String.valueOf(inningsPerTeam));
         map.put("maxOversPerInnings", String.valueOf(maxOversPerInnings));
         map.put("ballsPerOver", String.valueOf(ballsPerOver));
@@ -211,12 +275,21 @@ public final class CricketRulesProfile {
         map.put("rebowlWideAndNoBall", String.valueOf(rebowlWideAndNoBall));
         map.put("freeHitAfterNoBall", String.valueOf(freeHitAfterNoBall));
         map.put("maxOversPerBowler", String.valueOf(maxOversPerBowler));
+        map.put("allowConsecutiveOvers", String.valueOf(allowConsecutiveOvers));
         map.put("retireAtScore", String.valueOf(retireAtScore));
         map.put("powerplayOvers", String.valueOf(powerplayOvers));
+        map.put("maxFieldersOutsideCircleInPowerplay", String.valueOf(maxFieldersOutsideCircleInPowerplay));
+        map.put("maxFieldersOutsideCircleNormal", String.valueOf(maxFieldersOutsideCircleNormal));
+        map.put("declarationAllowed", String.valueOf(declarationAllowed));
+        map.put("followOnEnabled", String.valueOf(followOnEnabled));
+        map.put("followOnLeadThreshold", String.valueOf(followOnLeadThreshold));
+        map.put("allowDraw", String.valueOf(allowDraw));
+        map.put("rainReductionSupported", String.valueOf(rainReductionSupported));
         map.put("pointsWin", String.valueOf(pointsWin));
         map.put("pointsTie", String.valueOf(pointsTie));
         map.put("pointsNoResult", String.valueOf(pointsNoResult));
         map.put("allowSuperOverOnTie", String.valueOf(allowSuperOverOnTie));
+        map.put("maxSuperOvers", String.valueOf(maxSuperOvers));
         return SimpleKvSerializer.encode(map);
     }
 
@@ -230,6 +303,10 @@ public final class CricketRulesProfile {
                 .setProfileName(m.getOrDefault("profileName", "Standard T20 (20 Overs)"))
                 .setVersion(parseInt(m.get("version"), 1))
                 .setFormatCode(m.getOrDefault("formatCode", FORMAT_T20))
+                .setRulesetLevel(parseLevel(m.get("rulesetLevel")))
+                .setGoverningAuthority(m.getOrDefault("governingAuthority", "ICC / MCC"))
+                .setLawsReferenceEdition(m.getOrDefault("lawsReferenceEdition", "MCC Laws of Cricket (2022 Code)"))
+                .setEffectiveDate(m.getOrDefault("effectiveDate", "2026-01-01"))
                 .setInningsPerTeam(parseInt(m.get("inningsPerTeam"), 1))
                 .setMaxOversPerInnings(parseInt(m.get("maxOversPerInnings"), 20))
                 .setBallsPerOver(parseInt(m.get("ballsPerOver"), 6))
@@ -240,13 +317,33 @@ public final class CricketRulesProfile {
                 .setRebowlWideAndNoBall(Boolean.parseBoolean(m.getOrDefault("rebowlWideAndNoBall", "true")))
                 .setFreeHitAfterNoBall(Boolean.parseBoolean(m.getOrDefault("freeHitAfterNoBall", "true")))
                 .setMaxOversPerBowler(parseInt(m.get("maxOversPerBowler"), 4))
+                .setAllowConsecutiveOvers(Boolean.parseBoolean(m.getOrDefault("allowConsecutiveOvers", "false")))
                 .setRetireAtScore(parseInt(m.get("retireAtScore"), 0))
                 .setPowerplayOvers(parseInt(m.get("powerplayOvers"), 6))
+                .setMaxFieldersOutsideCircleInPowerplay(parseInt(m.get("maxFieldersOutsideCircleInPowerplay"), 2))
+                .setMaxFieldersOutsideCircleNormal(parseInt(m.get("maxFieldersOutsideCircleNormal"), 5))
+                .setDeclarationAllowed(Boolean.parseBoolean(m.getOrDefault("declarationAllowed", "false")))
+                .setFollowOnEnabled(Boolean.parseBoolean(m.getOrDefault("followOnEnabled", "false")))
+                .setFollowOnLeadThreshold(parseInt(m.get("followOnLeadThreshold"), 200))
+                .setAllowDraw(Boolean.parseBoolean(m.getOrDefault("allowDraw", "false")))
+                .setRainReductionSupported(Boolean.parseBoolean(m.getOrDefault("rainReductionSupported", "true")))
                 .setPointsWin(parseInt(m.get("pointsWin"), 2))
                 .setPointsTie(parseInt(m.get("pointsTie"), 1))
                 .setPointsNoResult(parseInt(m.get("pointsNoResult"), 1))
                 .setAllowSuperOverOnTie(Boolean.parseBoolean(m.getOrDefault("allowSuperOverOnTie", "true")))
+                .setMaxSuperOvers(parseInt(m.get("maxSuperOvers"), 2))
                 .build();
+    }
+
+    private static RulesetLevel parseLevel(String raw) {
+        if (raw == null || raw.isEmpty()) {
+            return RulesetLevel.GOVERNING_BODY;
+        }
+        try {
+            return RulesetLevel.valueOf(raw);
+        } catch (IllegalArgumentException e) {
+            return RulesetLevel.GOVERNING_BODY;
+        }
     }
 
     private static String safeStr(String s) {
@@ -327,11 +424,18 @@ public final class CricketRulesProfile {
                 .setProfileId("ICC_TEST_MULTI")
                 .setProfileName("Multi-Day / Test Cricket")
                 .setFormatCode(FORMAT_TEST)
+                .setRulesetLevel(RulesetLevel.GOVERNING_BODY)
+                .setGoverningAuthority("ICC / MCC")
+                .setLawsReferenceEdition("MCC Laws of Cricket (2022 Code) + ICC Test Playing Conditions")
                 .setInningsPerTeam(2)
                 .setMaxOversPerInnings(0)
                 .setMaxOversPerBowler(0)
                 .setFreeHitAfterNoBall(false)
                 .setPowerplayOvers(0)
+                .setDeclarationAllowed(true)
+                .setFollowOnEnabled(true)
+                .setFollowOnLeadThreshold(200)
+                .setAllowDraw(true)
                 .setPointsWin(12)
                 .setPointsTie(6)
                 .setPointsNoResult(4)
@@ -382,6 +486,10 @@ public final class CricketRulesProfile {
         private String profileName = "Standard T20 (20 Overs)";
         private int version = 1;
         private String formatCode = FORMAT_T20;
+        private RulesetLevel rulesetLevel = RulesetLevel.GOVERNING_BODY;
+        private String governingAuthority = "ICC / MCC";
+        private String lawsReferenceEdition = "MCC Laws of Cricket (2022 Code)";
+        private String effectiveDate = "2026-01-01";
         private int inningsPerTeam = 1;
         private int maxOversPerInnings = 20;
         private int ballsPerOver = 6;
@@ -392,12 +500,21 @@ public final class CricketRulesProfile {
         private boolean rebowlWideAndNoBall = true;
         private boolean freeHitAfterNoBall = true;
         private int maxOversPerBowler = 4;
+        private boolean allowConsecutiveOvers = false;
         private int retireAtScore = 0;
         private int powerplayOvers = 6;
+        private int maxFieldersOutsideCircleInPowerplay = 2;
+        private int maxFieldersOutsideCircleNormal = 5;
+        private boolean declarationAllowed = false;
+        private boolean followOnEnabled = false;
+        private int followOnLeadThreshold = 200;
+        private boolean allowDraw = false;
+        private boolean rainReductionSupported = true;
         private int pointsWin = 2;
         private int pointsTie = 1;
         private int pointsNoResult = 1;
         private boolean allowSuperOverOnTie = true;
+        private int maxSuperOvers = 2;
 
         public Builder setProfileId(String profileId) {
             this.profileId = profileId;
@@ -496,6 +613,71 @@ public final class CricketRulesProfile {
 
         public Builder setAllowSuperOverOnTie(boolean allowSuperOverOnTie) {
             this.allowSuperOverOnTie = allowSuperOverOnTie;
+            return this;
+        }
+
+        public Builder setRulesetLevel(RulesetLevel rulesetLevel) {
+            this.rulesetLevel = rulesetLevel == null ? RulesetLevel.GOVERNING_BODY : rulesetLevel;
+            return this;
+        }
+
+        public Builder setGoverningAuthority(String governingAuthority) {
+            this.governingAuthority = governingAuthority == null ? "" : governingAuthority;
+            return this;
+        }
+
+        public Builder setLawsReferenceEdition(String lawsReferenceEdition) {
+            this.lawsReferenceEdition = lawsReferenceEdition == null ? "" : lawsReferenceEdition;
+            return this;
+        }
+
+        public Builder setEffectiveDate(String effectiveDate) {
+            this.effectiveDate = effectiveDate == null ? "" : effectiveDate;
+            return this;
+        }
+
+        public Builder setAllowConsecutiveOvers(boolean allowConsecutiveOvers) {
+            this.allowConsecutiveOvers = allowConsecutiveOvers;
+            return this;
+        }
+
+        public Builder setMaxFieldersOutsideCircleInPowerplay(int count) {
+            this.maxFieldersOutsideCircleInPowerplay = count;
+            return this;
+        }
+
+        public Builder setMaxFieldersOutsideCircleNormal(int count) {
+            this.maxFieldersOutsideCircleNormal = count;
+            return this;
+        }
+
+        public Builder setDeclarationAllowed(boolean declarationAllowed) {
+            this.declarationAllowed = declarationAllowed;
+            return this;
+        }
+
+        public Builder setFollowOnEnabled(boolean followOnEnabled) {
+            this.followOnEnabled = followOnEnabled;
+            return this;
+        }
+
+        public Builder setFollowOnLeadThreshold(int followOnLeadThreshold) {
+            this.followOnLeadThreshold = followOnLeadThreshold;
+            return this;
+        }
+
+        public Builder setAllowDraw(boolean allowDraw) {
+            this.allowDraw = allowDraw;
+            return this;
+        }
+
+        public Builder setRainReductionSupported(boolean rainReductionSupported) {
+            this.rainReductionSupported = rainReductionSupported;
+            return this;
+        }
+
+        public Builder setMaxSuperOvers(int maxSuperOvers) {
+            this.maxSuperOvers = maxSuperOvers;
             return this;
         }
 
