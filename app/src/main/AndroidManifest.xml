@@ -18,7 +18,8 @@
             android:name=".views.LoadAppActivity"
             android:configChanges="orientation|keyboardHidden|screenSize"
             android:exported="true"
-            android:label="@string/app_name">
+            android:label="@string/app_name"
+            android:theme="@style/AppTheme.NoActionBar">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
 
@@ -28,10 +29,12 @@
         <activity
             android:name=".views.AuthActivity"
             android:label="Sign In"
-            android:parentActivityName=".views.LoadAppActivity" />
+            android:parentActivityName=".views.LoadAppActivity"
+            android:theme="@style/AppTheme.NoActionBar" />
         <activity
             android:name=".views.LandingPageActivity"
-            android:label="@string/app_name" />
+            android:label="@string/app_name"
+            android:theme="@style/AppTheme.NoActionBar" />
         <activity
             android:name=".views.TeamDetails"
             android:label="@string/app_name"

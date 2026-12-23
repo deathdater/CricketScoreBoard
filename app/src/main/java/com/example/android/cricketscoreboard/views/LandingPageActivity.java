@@ -29,8 +29,8 @@ import java.util.List;
 import java.util.Locale;
 
 public class LandingPageActivity extends AppCompatActivity {
-    Button playerDetailbtn, teamDetailbtn, groundDetailbtn, scheduleMatchesbtn;
-    Button viewMatchSummaryBtn, setRulesBtn;
+    View playerDetailbtn, teamDetailbtn, groundDetailbtn, scheduleMatchesbtn;
+    View viewMatchSummaryBtn, setRulesBtn;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -38,23 +38,23 @@ public class LandingPageActivity extends AppCompatActivity {
         setContentView(R.layout.activity_landing_page);
 
         // Initializing Menu for Team Details
-        teamDetailbtn = (Button) findViewById(R.id.teamDetails_btn);
+        teamDetailbtn = findViewById(R.id.teamDetails_btn);
         teamPopup();
 
         // Initializing Menu for Player Details
-        playerDetailbtn = (Button) findViewById(R.id.playerDetails_btn);
+        playerDetailbtn = findViewById(R.id.playerDetails_btn);
         playerPopup();
 
         // Initializing Menu for Ground Details
-        groundDetailbtn = (Button) findViewById(R.id.groundDetails_btn);
+        groundDetailbtn = findViewById(R.id.groundDetails_btn);
         groundPopup();
 
         // Initializing Menu for Schedule Matches
-        scheduleMatchesbtn = (Button) findViewById(R.id.scheduleMatch_btn);
+        scheduleMatchesbtn = findViewById(R.id.scheduleMatch_btn);
         schedulePopup();
 
         // Secondary tiles: Match Summary opens Match Center tabs; Set Rules opens Preferences & Rules
-        viewMatchSummaryBtn = (Button) findViewById(R.id.viewMatchSummary_btn);
+        viewMatchSummaryBtn = findViewById(R.id.viewMatchSummary_btn);
         if (viewMatchSummaryBtn != null) {
             viewMatchSummaryBtn.setOnClickListener(v -> {
                 Intent intent = new Intent(LandingPageActivity.this, ScorerTabActivity.class);
@@ -62,7 +62,7 @@ public class LandingPageActivity extends AppCompatActivity {
             });
         }
 
-        setRulesBtn = (Button) findViewById(R.id.setRules_btn);
+        setRulesBtn = findViewById(R.id.setRules_btn);
         if (setRulesBtn != null) {
             setRulesBtn.setOnClickListener(v ->
                     startActivity(new Intent(LandingPageActivity.this, RulesConfigurationActivity.class)));
@@ -74,42 +74,47 @@ public class LandingPageActivity extends AppCompatActivity {
                     CloudSyncDialog.show(LandingPageActivity.this, this::refreshClubSummaryBanner));
         }
 
-        Button quickScorerBtn = findViewById(R.id.quickScorer_btn);
+        View quickScorerBtn = findViewById(R.id.quickScorer_btn);
         if (quickScorerBtn != null) {
             quickScorerBtn.setOnClickListener(v ->
                     startActivity(new Intent(LandingPageActivity.this, ScorerPadActivity.class)));
         }
 
-        Button platformHubBtn = findViewById(R.id.btn_open_platform_hub);
+        View platformHubBtn = findViewById(R.id.btn_open_platform_hub);
         if (platformHubBtn != null) {
             platformHubBtn.setOnClickListener(v -> openPlatformWorkspace(0));
         }
 
-        Button aiCommBtn = findViewById(R.id.btn_open_ai_commentary);
+        View aiCommBtn = findViewById(R.id.btn_open_ai_commentary);
         if (aiCommBtn != null) {
             aiCommBtn.setOnClickListener(v -> openPlatformWorkspace(3));
         }
 
-        Button auctionBtn = findViewById(R.id.btn_open_auction_console);
+        View auctionBtn = findViewById(R.id.btn_open_auction_console);
         if (auctionBtn != null) {
             auctionBtn.setOnClickListener(v -> openPlatformWorkspace(4));
         }
 
-        Button tournamentBtn = findViewById(R.id.btn_open_tournament_manager);
+        View tournamentBtn = findViewById(R.id.btn_open_tournament_manager);
         if (tournamentBtn != null) {
             tournamentBtn.setOnClickListener(v -> openPlatformWorkspace(5));
         }
 
-        Button onboardBtn = findViewById(R.id.btn_open_role_onboarding);
+        View onboardBtn = findViewById(R.id.btn_open_role_onboarding);
         if (onboardBtn != null) {
             onboardBtn.setOnClickListener(v ->
                     startActivity(new Intent(LandingPageActivity.this, RoleOnboardingActivity.class)));
         }
 
-        Button qaLabBtn = findViewById(R.id.btn_open_rules_qa_lab);
+        View qaLabBtn = findViewById(R.id.btn_open_rules_qa_lab);
         if (qaLabBtn != null) {
             qaLabBtn.setOnClickListener(v ->
                     startActivity(new Intent(LandingPageActivity.this, CricketRulesLabActivity.class)));
+        }
+
+        View headerSettingsBtn = findViewById(R.id.btn_header_settings);
+        if (headerSettingsBtn != null) {
+            headerSettingsBtn.setOnClickListener(v -> UiSettingsDialog.show(LandingPageActivity.this));
         }
 
         Button accountCloudSyncBtn = findViewById(R.id.btn_account_cloud_sync);
@@ -129,6 +134,7 @@ public class LandingPageActivity extends AppCompatActivity {
 
     private void setupBottomNavigation() {
         BottomNavigationView bottomNav = findViewById(R.id.bottom_navigation);
+        TextView headerTitle = findViewById(R.id.tab_header_title);
         View tabHome = findViewById(R.id.tab_home_container);
         View tabMatches = findViewById(R.id.tab_matches_container);
         View tabClub = findViewById(R.id.tab_club_container);
@@ -142,6 +148,12 @@ public class LandingPageActivity extends AppCompatActivity {
             if (tabMatches != null) tabMatches.setVisibility(id == R.id.nav_matches ? View.VISIBLE : View.GONE);
             if (tabClub != null) tabClub.setVisibility(id == R.id.nav_club ? View.VISIBLE : View.GONE);
             if (tabAccount != null) tabAccount.setVisibility(id == R.id.nav_account ? View.VISIBLE : View.GONE);
+            if (headerTitle != null) {
+                if (id == R.id.nav_matches) headerTitle.setText("Matches");
+                else if (id == R.id.nav_club) headerTitle.setText("Club");
+                else if (id == R.id.nav_account) headerTitle.setText("Account");
+                else headerTitle.setText("Pavilion");
+            }
             return true;
         });
     }
@@ -201,6 +213,17 @@ public class LandingPageActivity extends AppCompatActivity {
             String syncBadge = syncPrefs.isSyncEnabled()
                     ? "  •  Sync: " + syncPrefs.getClubId()
                     : "";
+            TextView statTeams = findViewById(R.id.hero_stat_teams);
+            TextView statPlayers = findViewById(R.id.hero_stat_players);
+            TextView statMatches = findViewById(R.id.hero_stat_matches);
+            TextView heroRole = findViewById(R.id.hero_role_label);
+            TextView heroPill = findViewById(R.id.hero_status_pill);
+            if (statTeams != null) statTeams.setText(String.valueOf(teamCount));
+            if (statPlayers != null) statPlayers.setText(String.valueOf(playerCount));
+            if (statMatches != null) statMatches.setText(String.valueOf(schedules));
+            if (heroRole != null) heroRole.setText("Workspace • " + activeRole);
+            if (heroPill != null) heroPill.setText(syncPrefs.isSyncEnabled() ? "CLOUD SYNCED" : "OFFLINE READY");
+
             subtitle.setText(String.format(Locale.US,
                     "Role: %s  •  %d Teams  •  %d Players  •  %d Scheduled Matches%s",
                     activeRole, teamCount, playerCount, schedules, syncBadge));

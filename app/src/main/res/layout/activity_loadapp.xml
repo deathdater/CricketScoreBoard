@@ -5,6 +5,7 @@
     android:layout_width="match_parent"
     android:layout_height="match_parent"
     android:background="@color/Color_Background"
+    android:fitsSystemWindows="true"
     android:padding="28dp"
     tools:context="com.example.android.cricketscoreboard.views.LoadAppActivity">
 
