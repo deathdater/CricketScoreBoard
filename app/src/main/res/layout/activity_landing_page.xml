@@ -104,6 +104,33 @@
             android:orientation="horizontal">
 
             <Button
+                android:id="@+id/btn_open_role_onboarding"
+                style="@style/Widget.Cricket.OutlinedButton"
+                android:layout_width="0dp"
+                android:layout_height="match_parent"
+                android:layout_marginEnd="6dp"
+                android:layout_weight="1"
+                android:minHeight="56dp"
+                android:text="Choose Role / Onboard" />
+
+            <Button
+                android:id="@+id/btn_open_rules_qa_lab"
+                style="@style/Widget.Cricket.OutlinedButton"
+                android:layout_width="0dp"
+                android:layout_height="match_parent"
+                android:layout_marginStart="6dp"
+                android:layout_weight="1"
+                android:minHeight="56dp"
+                android:text="Cricket Rules QA Lab" />
+        </LinearLayout>
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginBottom="@dimen/space_sm"
+            android:orientation="horizontal">
+
+            <Button
                 android:id="@+id/btn_open_platform_hub"
                 style="@style/Widget.Cricket.DashboardTile"
                 android:layout_width="0dp"

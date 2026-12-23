@@ -84,6 +84,14 @@
             android:name=".views.MatchSetupWizardActivity"
             android:label="Match Setup Wizard"
             android:parentActivityName=".views.LandingPageActivity" />
+        <activity
+            android:name=".views.RoleOnboardingActivity"
+            android:label="Identity &amp; Role Onboarding"
+            android:parentActivityName=".views.LandingPageActivity" />
+        <activity
+            android:name=".views.CricketRulesLabActivity"
+            android:label="Cricket Rules QA Lab"
+            android:parentActivityName=".views.RulesConfigurationActivity" />
     </application>
 
 </manifest>

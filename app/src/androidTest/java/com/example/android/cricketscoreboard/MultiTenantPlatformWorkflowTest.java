@@ -16,10 +16,12 @@ import com.example.android.cricketscoreboard.platform.PlatformModels.UmpireDecis
 import com.example.android.cricketscoreboard.scoring.CricketRulesProfile;
 import com.example.android.cricketscoreboard.scoring.DeliveryEvent;
 import com.example.android.cricketscoreboard.scoring.MatchState;
+import com.example.android.cricketscoreboard.views.CricketRulesLabActivity;
 import com.example.android.cricketscoreboard.views.GroundDetailsActivity;
 import com.example.android.cricketscoreboard.views.LoadAppActivity;
 import com.example.android.cricketscoreboard.views.MatchSetupWizardActivity;
 import com.example.android.cricketscoreboard.views.PlatformHubActivity;
+import com.example.android.cricketscoreboard.views.RoleOnboardingActivity;
 import com.example.android.cricketscoreboard.views.RulesConfigurationActivity;
 import com.example.android.cricketscoreboard.views.ViewGrounds;
 
@@ -167,6 +169,24 @@ public class MultiTenantPlatformWorkflowTest {
             scenario.onActivity(activity -> {
                 assertNotNull(activity.findViewById(R.id.wizard_ruleset_spinner));
                 assertNotNull(activity.findViewById(R.id.btn_wizard_start_match));
+            });
+        }
+        try (ActivityScenario<RoleOnboardingActivity> scenario =
+                     ActivityScenario.launch(RoleOnboardingActivity.class)) {
+            scenario.onActivity(activity -> {
+                assertNotNull(activity.findViewById(R.id.onboard_role_group));
+                assertNotNull(activity.findViewById(R.id.btn_complete_onboarding));
+            });
+        }
+        try (ActivityScenario<CricketRulesLabActivity> scenario =
+                     ActivityScenario.launch(CricketRulesLabActivity.class)) {
+            scenario.onActivity(activity -> {
+                activity.findViewById(R.id.lab_btn_four).performClick();
+                activity.findViewById(R.id.lab_btn_noball).performClick();
+                activity.findViewById(R.id.lab_btn_invalid_wide_bowled).performClick();
+                activity.findViewById(R.id.lab_btn_verify_parity).performClick();
+                TextView banner = activity.findViewById(R.id.lab_validation_banner);
+                assertTrue(banner.getText().toString().contains("PARITY CHECK PASSED"));
             });
         }
     }

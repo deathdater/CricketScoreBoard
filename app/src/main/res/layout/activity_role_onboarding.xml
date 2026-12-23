@@ -1,0 +1,152 @@
+<?xml version="1.0" encoding="utf-8"?>
+<ScrollView xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="@color/Color_Background"
+    android:fillViewport="true">
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:orientation="vertical"
+        android:padding="16dp">
+
+        <TextView
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="Identity &amp; Role Onboarding"
+            android:textAppearance="@style/TextAppearance.Cricket.ScreenTitle" />
+
+        <TextView
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="4dp"
+            android:text="Welcome → Profile → Choose Role → Authorized Workspace"
+            android:textColor="@color/colorTextSecondary"
+            android:textSize="13sp" />
+
+        <!-- Step 1: Common Profile -->
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="12dp"
+            android:background="@drawable/rectangle"
+            android:orientation="vertical"
+            android:padding="12dp">
+
+            <TextView
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="1. Common Global Profile"
+                android:textAppearance="@style/TextAppearance.Cricket.SectionTitle" />
+
+            <EditText
+                android:id="@+id/onboard_full_name"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="6dp"
+                android:hint="Full Name"
+                android:minHeight="48dp" />
+
+            <EditText
+                android:id="@+id/onboard_email"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:hint="Email Address"
+                android:inputType="textEmailAddress"
+                android:minHeight="48dp" />
+
+            <EditText
+                android:id="@+id/onboard_city"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:hint="City / Locality (Manual Location — No GPS Required)"
+                android:minHeight="48dp" />
+        </LinearLayout>
+
+        <!-- Step 2: Choose What You Want To Do -->
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="12dp"
+            android:background="@drawable/rectangle"
+            android:orientation="vertical"
+            android:padding="12dp">
+
+            <TextView
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="2. Choose What You Want To Do"
+                android:textAppearance="@style/TextAppearance.Cricket.SectionTitle" />
+
+            <TextView
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="4dp"
+                android:text="One global account can hold different roles across multiple clubs. Elevated roles require ClubAdmin or SuperAdmin approval."
+                android:textColor="@color/colorTextSecondary"
+                android:textSize="12sp" />
+
+            <RadioGroup
+                android:id="@+id/onboard_role_group"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="8dp"
+                android:orientation="vertical">
+
+                <RadioButton
+                    android:id="@+id/role_player"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:checked="true"
+                    android:minHeight="48dp"
+                    android:text="Player — Discover clubs &amp; request membership" />
+
+                <RadioButton
+                    android:id="@+id/role_scorer"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:minHeight="48dp"
+                    android:text="Scorer — Apply, get assigned &amp; score matches" />
+
+                <RadioButton
+                    android:id="@+id/role_umpire"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:minHeight="48dp"
+                    android:text="Umpire — Affiliation, assignments &amp; decisions" />
+
+                <RadioButton
+                    android:id="@+id/role_commentator"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:minHeight="48dp"
+                    android:text="Commentator — Live &amp; Offline AI commentary" />
+
+                <RadioButton
+                    android:id="@+id/role_club_admin"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:minHeight="48dp"
+                    android:text="ClubAdmin — Submit club application for SuperAdmin approval" />
+
+                <RadioButton
+                    android:id="@+id/role_super_admin"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:minHeight="48dp"
+                    android:text="SuperAdmin — Controlled global platform administration" />
+            </RadioGroup>
+
+            <Button
+                android:id="@+id/btn_complete_onboarding"
+                style="@style/Widget.Cricket.PrimaryButton"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="12dp"
+                android:minHeight="48dp"
+                android:text="Continue to Role Workspace" />
+        </LinearLayout>
+
+    </LinearLayout>
+</ScrollView>

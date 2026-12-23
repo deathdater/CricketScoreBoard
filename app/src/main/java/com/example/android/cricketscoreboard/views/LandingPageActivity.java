@@ -96,6 +96,18 @@ public class LandingPageActivity extends AppCompatActivity {
             tournamentBtn.setOnClickListener(v -> openPlatformWorkspace(5));
         }
 
+        Button onboardBtn = findViewById(R.id.btn_open_role_onboarding);
+        if (onboardBtn != null) {
+            onboardBtn.setOnClickListener(v ->
+                    startActivity(new Intent(LandingPageActivity.this, RoleOnboardingActivity.class)));
+        }
+
+        Button qaLabBtn = findViewById(R.id.btn_open_rules_qa_lab);
+        if (qaLabBtn != null) {
+            qaLabBtn.setOnClickListener(v ->
+                    startActivity(new Intent(LandingPageActivity.this, CricketRulesLabActivity.class)));
+        }
+
         refreshClubSummaryBanner();
     }
 
@@ -124,12 +136,14 @@ public class LandingPageActivity extends AppCompatActivity {
             int teamCount = teams != null ? teams.size() : 0;
             int playerCount = players != null ? players.size() : 0;
             SyncPreferences syncPrefs = SyncPreferences.get(this);
+            String activeRole = getSharedPreferences(RoleOnboardingActivity.PREFS_ONBOARDING, MODE_PRIVATE)
+                    .getString(RoleOnboardingActivity.KEY_ACTIVE_ROLE, "PLAYER");
             String syncBadge = syncPrefs.isSyncEnabled()
                     ? "  •  Sync: " + syncPrefs.getClubId()
                     : "";
             subtitle.setText(String.format(Locale.US,
-                    "%d Teams  •  %d Players  •  %d Scheduled Matches%s",
-                    teamCount, playerCount, schedules, syncBadge));
+                    "Role: %s  •  %d Teams  •  %d Players  •  %d Scheduled Matches%s",
+                    activeRole, teamCount, playerCount, schedules, syncBadge));
         } catch (Exception e) {
             Log.v("LandingPageActivity", "Summary banner refresh failed: " + e);
         }
