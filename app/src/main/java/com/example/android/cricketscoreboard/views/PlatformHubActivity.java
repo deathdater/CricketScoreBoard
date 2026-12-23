@@ -33,6 +33,7 @@ import com.example.android.cricketscoreboard.auction.AuctionModels.FranchiseStat
 import com.example.android.cricketscoreboard.auction.AuctionModels.PlayerAuctionRole;
 import com.example.android.cricketscoreboard.auction.CricketAuctionEngine;
 import com.example.android.cricketscoreboard.platform.FirebasePlatformClient;
+import com.example.android.cricketscoreboard.platform.FirebaseRoleAuthority;
 import com.example.android.cricketscoreboard.platform.GovernanceLocalStore;
 import com.example.android.cricketscoreboard.platform.PlatformGovernanceService;
 import com.example.android.cricketscoreboard.platform.PlatformModels.AuditLogEntry;
@@ -329,6 +330,9 @@ public class PlatformHubActivity extends AppCompatActivity {
 
         interactiveContainer.removeAllViews();
 
+        // Firebase Role Authorization Status Banner
+        addRoleAuthorizationBanner(ClubRole.SUPER_ADMIN);
+
         // 1. Club Applications Queue
         addSectionTitle("CLUB APPLICATIONS (" + apps.size() + ")");
         if (apps.isEmpty()) {
@@ -349,6 +353,7 @@ public class PlatformHubActivity extends AppCompatActivity {
                         || app.status == ClubApplicationStatus.INFO_REQUIRED) {
                     LinearLayout actions = createActionRow();
                     actions.addView(createSmallActionButton("Approve", true, v -> {
+                        if (!requireElevatedPermission(ClubRole.SUPER_ADMIN, "approve club applications")) return;
                         governance.reviewClubApplication(
                                 GovernanceLocalStore.SUPER_ADMIN_UID, app.applicationId,
                                 ClubApplicationStatus.APPROVED, "Verified & provisioned by SuperAdmin");
@@ -357,22 +362,26 @@ public class PlatformHubActivity extends AppCompatActivity {
                         Toast.makeText(this, app.clubName + " is now ACTIVE", Toast.LENGTH_SHORT).show();
                         renderSuperAdminWorkspace();
                     }));
-                    actions.addView(createSmallActionButton("Request Info", false, v ->
-                            showDecisionNoteDialog("Request Additional Info", app.clubName, note -> {
-                                governance.reviewClubApplication(
-                                        GovernanceLocalStore.SUPER_ADMIN_UID, app.applicationId,
-                                        ClubApplicationStatus.INFO_REQUIRED, note);
-                                persistAndMirrorAudit("CLUB_INFO_REQUIRED", app.applicationId, note);
-                                renderSuperAdminWorkspace();
-                            })));
-                    actions.addView(createSmallActionButton("Reject", false, v ->
-                            showDecisionNoteDialog("Reject Club Application", app.clubName, note -> {
-                                governance.reviewClubApplication(
-                                        GovernanceLocalStore.SUPER_ADMIN_UID, app.applicationId,
-                                        ClubApplicationStatus.REJECTED, note);
-                                persistAndMirrorAudit("CLUB_REJECTED", app.applicationId, note);
-                                renderSuperAdminWorkspace();
-                            })));
+                    actions.addView(createSmallActionButton("Request Info", false, v -> {
+                        if (!requireElevatedPermission(ClubRole.SUPER_ADMIN, "request club info")) return;
+                        showDecisionNoteDialog("Request Additional Info", app.clubName, note -> {
+                            governance.reviewClubApplication(
+                                    GovernanceLocalStore.SUPER_ADMIN_UID, app.applicationId,
+                                    ClubApplicationStatus.INFO_REQUIRED, note);
+                            persistAndMirrorAudit("CLUB_INFO_REQUIRED", app.applicationId, note);
+                            renderSuperAdminWorkspace();
+                        });
+                    }));
+                    actions.addView(createSmallActionButton("Reject", false, v -> {
+                        if (!requireElevatedPermission(ClubRole.SUPER_ADMIN, "reject club applications")) return;
+                        showDecisionNoteDialog("Reject Club Application", app.clubName, note -> {
+                            governance.reviewClubApplication(
+                                    GovernanceLocalStore.SUPER_ADMIN_UID, app.applicationId,
+                                    ClubApplicationStatus.REJECTED, note);
+                            persistAndMirrorAudit("CLUB_REJECTED", app.applicationId, note);
+                            renderSuperAdminWorkspace();
+                        });
+                    }));
                     card.addView(actions);
                 }
                 interactiveContainer.addView(card);
@@ -393,6 +402,7 @@ public class PlatformHubActivity extends AppCompatActivity {
             LinearLayout actions = createActionRow();
             actions.addView(createSmallActionButton(
                     isActive ? "Suspend Club" : "Reactivate Club", !isActive, v -> {
+                        if (!requireElevatedPermission(ClubRole.SUPER_ADMIN, "change club lifecycle status")) return;
                         ClubLifecycleStatus next = isActive
                                 ? ClubLifecycleStatus.SUSPENDED : ClubLifecycleStatus.ACTIVE;
                         governance.setClubLifecycleStatus(GovernanceLocalStore.SUPER_ADMIN_UID, club.clubId, next);
@@ -421,6 +431,7 @@ public class PlatformHubActivity extends AppCompatActivity {
         primaryActionBtn.setOnClickListener(v -> showClubApplicationDialog());
 
         secondaryActionBtn.setOnClickListener(v -> {
+            if (!requireElevatedPermission(ClubRole.SUPER_ADMIN, "approve pending club applications")) return;
             int approvedCount = 0;
             for (ClubApplication a : governance.getVisibleClubApplications(GovernanceLocalStore.SUPER_ADMIN_UID)) {
                 if (a.status == ClubApplicationStatus.PENDING_REVIEW) {
@@ -508,6 +519,9 @@ public class PlatformHubActivity extends AppCompatActivity {
 
         interactiveContainer.removeAllViews();
 
+        // Firebase Role Authorization Status Banner
+        addRoleAuthorizationBanner(ClubRole.CLUB_ADMIN);
+
         // 1. Club Configuration Summary Card
         LinearLayout configCard = createSurfaceCard();
         addCardHeaderRow(configCard, activeClub.clubName, "CONFIG v" + activeClub.configVersion, R.color.colorPrimary);
@@ -517,7 +531,10 @@ public class PlatformHubActivity extends AppCompatActivity {
                 + "  •  AI Comm: " + (activeClub.aiCommentaryEnabled ? "Enabled" : "Disabled")
                 + "  •  Auctions: " + (activeClub.auctionModuleEnabled ? "Enabled" : "Disabled"));
         LinearLayout cfgActions = createActionRow();
-        cfgActions.addView(createSmallActionButton("Edit Club Settings", true, v -> showClubConfigDialog(activeClub)));
+        cfgActions.addView(createSmallActionButton("Edit Club Settings", true, v -> {
+            if (!requireElevatedPermission(ClubRole.CLUB_ADMIN, "modify club configuration")) return;
+            showClubConfigDialog(activeClub);
+        }));
         cfgActions.addView(createSmallActionButton("Club Audit Log", false, v -> showAuditTrailDialog(activeClub.clubId)));
         configCard.addView(cfgActions);
         interactiveContainer.addView(configCard);
@@ -539,6 +556,7 @@ public class PlatformHubActivity extends AppCompatActivity {
                         || r.status == MembershipRequestStatus.INFO_REQUIRED) {
                     LinearLayout actions = createActionRow();
                     actions.addView(createSmallActionButton("Approve", true, v -> {
+                        if (!requireElevatedPermission(ClubRole.CLUB_ADMIN, "approve club members")) return;
                         governance.reviewMembershipRequest(
                                 GovernanceLocalStore.SUPER_ADMIN_UID, activeClub.clubId, r.requestId,
                                 MembershipRequestStatus.APPROVED, r.requestedRole);
@@ -547,6 +565,7 @@ public class PlatformHubActivity extends AppCompatActivity {
                         renderClubAdminWorkspace();
                     }));
                     actions.addView(createSmallActionButton("Reject", false, v -> {
+                        if (!requireElevatedPermission(ClubRole.CLUB_ADMIN, "reject club members")) return;
                         governance.reviewMembershipRequest(
                                 GovernanceLocalStore.SUPER_ADMIN_UID, activeClub.clubId, r.requestId,
                                 MembershipRequestStatus.REJECTED);
@@ -570,6 +589,7 @@ public class PlatformHubActivity extends AppCompatActivity {
             if (!isOwner) {
                 LinearLayout actions = createActionRow();
                 actions.addView(createSmallActionButton("Revoke Access", false, v -> {
+                    if (!requireElevatedPermission(ClubRole.CLUB_ADMIN, "revoke club membership")) return;
                     governance.revokeClubMembership(GovernanceLocalStore.SUPER_ADMIN_UID, activeClub.clubId, mem.uid);
                     persistAndMirrorAudit("MEMBER_REVOKED", mem.uid, activeClub.clubId);
                     Toast.makeText(this, "Removed " + mem.uid + " from " + activeClub.clubName, Toast.LENGTH_SHORT).show();
@@ -581,6 +601,7 @@ public class PlatformHubActivity extends AppCompatActivity {
         }
 
         primaryActionBtn.setOnClickListener(v -> {
+            if (!requireElevatedPermission(ClubRole.CLUB_ADMIN, "approve pending membership requests")) return;
             for (MembershipRequest r : reqs) {
                 if (r.status == MembershipRequestStatus.PENDING) {
                     governance.reviewMembershipRequest(
@@ -595,7 +616,10 @@ public class PlatformHubActivity extends AppCompatActivity {
             Toast.makeText(this, "No pending membership requests for this club", Toast.LENGTH_SHORT).show();
         });
 
-        secondaryActionBtn.setOnClickListener(v -> showClubConfigDialog(activeClub));
+        secondaryActionBtn.setOnClickListener(v -> {
+            if (!requireElevatedPermission(ClubRole.CLUB_ADMIN, "configure club settings")) return;
+            showClubConfigDialog(activeClub);
+        });
     }
 
     // =========================================================================
@@ -1051,6 +1075,49 @@ public class PlatformHubActivity extends AppCompatActivity {
     // =========================================================================
     // UI BUILDER HELPERS & PERSISTENCE
     // =========================================================================
+
+    private void addRoleAuthorizationBanner(ClubRole requiredRole) {
+        LinearLayout card = createSurfaceCard();
+        boolean verified = FirebaseRoleAuthority.hasVerifiedRole(this, requiredRole);
+        String email = FirebaseRoleAuthority.getSignedInEmail(this);
+        if (verified) {
+            addCardHeaderRow(card, "Firebase Role Verified", requiredRole.name(), R.color.colorSuccess);
+            addCardMeta(card, "Signed-in email: " + email + " • Authorized by Firebase");
+        } else {
+            addCardHeaderRow(card, "Firebase Validation Required", "READ-ONLY", R.color.colorWarning);
+            String msg = email.isEmpty()
+                    ? "Sign in with an authorized Firebase email to perform " + requiredRole.name() + " actions."
+                    : email + " does not hold Firebase-verified " + requiredRole.name() + " permissions.";
+            addCardMeta(card, msg);
+            LinearLayout row = createActionRow();
+            row.addView(createSmallActionButton(
+                    email.isEmpty() ? "Sign In with Firebase" : "Re-Validate Role", true, v -> {
+                        if (email.isEmpty()) {
+                            startActivity(new Intent(this, AuthActivity.class));
+                        } else {
+                            FirebaseRoleAuthority.validateRoleWithFirebase(this, requiredRole, result -> {
+                                Toast.makeText(this, result.message, Toast.LENGTH_LONG).show();
+                                renderWorkspace(currentWorkspacePosition);
+                            });
+                        }
+                    }));
+            card.addView(row);
+        }
+        interactiveContainer.addView(card);
+    }
+
+    private boolean requireElevatedPermission(ClubRole requiredRole, String actionDescription) {
+        if (FirebaseRoleAuthority.hasVerifiedRole(this, requiredRole)) {
+            return true;
+        }
+        String email = FirebaseRoleAuthority.getSignedInEmail(this);
+        String detail = email.isEmpty()
+                ? "Sign in with a verified Firebase email to " + actionDescription + "."
+                : "Your email (" + email + ") is not authorized in Firebase for "
+                + requiredRole.name() + " to " + actionDescription + ".";
+        Toast.makeText(this, detail, Toast.LENGTH_LONG).show();
+        return false;
+    }
 
     private void persistAndMirrorAudit(String action, String resourceId, String detail) {
         governanceStore.save(governance);

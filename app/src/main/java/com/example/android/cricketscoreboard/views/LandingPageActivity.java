@@ -19,6 +19,8 @@ import com.example.android.cricketscoreboard.CricketAnimations;
 import com.example.android.cricketscoreboard.DatabaseHandler;
 import com.example.android.cricketscoreboard.R;
 import com.example.android.cricketscoreboard.UiSettingsDialog;
+import com.example.android.cricketscoreboard.platform.FirebaseRoleAuthority;
+import com.example.android.cricketscoreboard.platform.PlatformModels.ClubRole;
 import com.example.android.cricketscoreboard.sync.CloudSyncDialog;
 import com.example.android.cricketscoreboard.sync.SyncPreferences;
 import com.google.android.material.bottomnavigation.BottomNavigationView;
@@ -177,7 +179,8 @@ public class LandingPageActivity extends AppCompatActivity {
         if (current != null) {
             try {
                 FirebaseAuth.getInstance().signOut();
-                Toast.makeText(this, "Signed out. Offline mode active.", Toast.LENGTH_SHORT).show();
+                FirebaseRoleAuthority.clearVerifiedSession(this);
+                Toast.makeText(this, "Signed out. Elevated roles cleared; offline mode active.", Toast.LENGTH_SHORT).show();
             } catch (Exception ignored) {
             }
             refreshClubSummaryBanner();
@@ -222,8 +225,18 @@ public class LandingPageActivity extends AppCompatActivity {
             int teamCount = teams != null ? teams.size() : 0;
             int playerCount = players != null ? players.size() : 0;
             SyncPreferences syncPrefs = SyncPreferences.get(this);
-            String activeRole = getSharedPreferences(RoleOnboardingActivity.PREFS_ONBOARDING, MODE_PRIVATE)
+            String storedRole = getSharedPreferences(RoleOnboardingActivity.PREFS_ONBOARDING, MODE_PRIVATE)
                     .getString(RoleOnboardingActivity.KEY_ACTIVE_ROLE, "PLAYER");
+            ClubRole resolvedRole = ClubRole.PLAYER;
+            try {
+                ClubRole parsed = ClubRole.valueOf(storedRole);
+                if (!FirebaseRoleAuthority.isElevatedRole(parsed)
+                        || FirebaseRoleAuthority.hasVerifiedRole(this, parsed)) {
+                    resolvedRole = parsed;
+                }
+            } catch (IllegalArgumentException ignored) {
+            }
+            String activeRole = resolvedRole.name();
             String syncBadge = syncPrefs.isSyncEnabled()
                     ? "  •  Sync: " + syncPrefs.getClubId()
                     : "";
